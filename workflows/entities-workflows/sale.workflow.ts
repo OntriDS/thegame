@@ -176,15 +176,20 @@ export async function onSaleUpsert(sale: Sale, previousSale?: Sale): Promise<voi
       sale.status === SaleStatus.PENDING
   );
 
-  // --- Sale Settlement Process Manager ---
-  const IS_SALE_SETTLEMENT_PILOT_ENABLED = true;
+  // Run settlement when payment enters a settled state. Re-saving an already
+  // charged/collected Sale must not create another diagnostic execution.
+  const wasCharged = previousSale?.status === SaleStatus.CHARGED || previousSale?.status === SaleStatus.COLLECTED;
+  const enteredSettlement = (
+    sale.status === SaleStatus.CHARGED && !wasCharged
+  ) || (
+    sale.status === SaleStatus.COLLECTED && previousSale?.status !== SaleStatus.COLLECTED
+  );
+  const needsCharacterCreation = Boolean(
+    effectiveSale.context?.newCustomerName && !saleCharacterId
+  );
   let handledByCoordinator = false;
 
-  const nowPending = (sale.status === SaleStatus.PENDING);
-  const isChargedForCoordinator = sale.status !== SaleStatus.CANCELLED && (sale.status === SaleStatus.CHARGED || sale.status === SaleStatus.COLLECTED) && !nowPending;
-  const isCollectedForCoordinator = sale.status === SaleStatus.COLLECTED ;
-
-  if (isChargedForCoordinator || isCollectedForCoordinator || (effectiveSale.context?.newCustomerName && !(await resolveSaleCharacterId(effectiveSale)))) {
+  if (enteredSettlement || needsCharacterCreation) {
     const execution: WorkflowExecutionV1 = {
       workflowId: `sale-settlement-${sale.id}-${Date.now()}`,
       workflowType: 'sale-settlement',
@@ -202,7 +207,7 @@ export async function onSaleUpsert(sale: Sale, previousSale?: Sale): Promise<voi
     executeWorkflow(execution).catch(err => {
       console.error(`[COORDINATOR] Error starting sale settlement coordinator for ${sale.id}`, err);
     });
-    handledByCoordinator = IS_SALE_SETTLEMENT_PILOT_ENABLED;
+    handledByCoordinator = true;
   }
 
   // New sale creation

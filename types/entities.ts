@@ -378,7 +378,7 @@ export type WorkflowInputV1 =
   | { workflowType: 'monthly-close'; year: number; month: number; mode: 'dry-run' | 'execute' }
   /** @deprecated Persisted history only; no runner is registered. */
   | { workflowType: 'thegame-entities-period-audit'; year: number; months: number[] }
-  | { workflowType: 'akiles-weekly-schedule'; operation: 'collect'; selectedDate: string; ownerId: EntityId }
+  | { workflowType: 'akiles-weekly-schedule'; operation: 'collect'; selectedDate: string; ownerId: EntityId; timeZone?: string }
   | { workflowType: 'akiles-weekly-schedule'; operation: 'apply'; sourceRunId: WorkflowId; changes: WeeklyScheduleChangeV1[] };
 
 export interface WeeklyScheduleChangeV1 {
@@ -406,9 +406,16 @@ export interface WeeklyScheduleTaskSnapshotV1 {
 
 export interface AkilesWeeklySchedulePacketV1 {
   schemaVersion: 1;
+  /** Calendar date in timeZone; date-only, not a timestamp. */
   selectedDate: string;
+  /** Local calendar date labels for the selected week. */
   weekStartDate: string;
   weekEndDate: string;
+  /** UTC instants delimiting the selected local calendar week [start, end). */
+  weekStartAt?: UtcIsoString;
+  weekEndAt?: UtcIsoString;
+  /** IANA timezone used only to interpret the calendar week and display times. */
+  timeZone?: string;
   generatedAt: UtcIsoString;
   owner: { id: EntityId; name: string };
   includedStatuses: TaskStatus[];
@@ -839,7 +846,6 @@ export interface RewardIntentFacetV1 {
 export interface TaskContextV1 {
   recurrence?: RecurrenceFacetV1;
   automation?: AutomationFacetV1;
-  counterparty?: TaskCounterpartyFacetV1;
   newCustomerName?: string;
   productionPlan?: ProductionPlanFacetV1;
   financialIntent?: FinancialIntentFacetV1;
@@ -900,14 +906,28 @@ export interface ExecutableTaskV1 extends TaskBaseV1 {
 
   lifecycle?: TaskLifecycleV1;
 
-  // Transitional runtime aliases. Canonical persisted rows use lifecycle.
-  doneAt?: UtcIsoString;
-  collectedAt?: UtcIsoString;
-
   context?: TaskContextV1;
 }
 
 export type Task = TaskGroupV1 | ExecutableTaskV1;
+
+/** Root timestamp aliases accepted by Task API command adapters during transition. */
+export interface TaskTimestampCommandInputV1 {
+  doneAt?: UtcIsoString | Date | number | null;
+  collectedAt?: UtcIsoString | Date | number | null;
+}
+
+/**
+ * Task request shape accepted by API adapters. Persisted Tasks keep timestamps
+ * only in `lifecycle`; adapters translate these optional root inputs once.
+ */
+export type TaskCommandInputV1 = Task & TaskTimestampCommandInputV1;
+
+/** Compatibility response projection retained at Task HTTP boundaries. */
+export type TaskApiResponseV1 = Task & {
+  doneAt?: UtcIsoString | Date;
+  collectedAt?: UtcIsoString | Date;
+};
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SECTION 5: FINANCIAL ENTITIES
@@ -965,9 +985,9 @@ export interface FinancialRecordContextV1 {
 
 /** Operational lifecycle timestamps for a FinancialRecord.
  *
- * Optional during the compatibility phase because legacy records persisted
- * these timestamps at the root (or only in lifecycle logs). New writers must
- * place them here.
+ * Optional because a record may not represent a completed or collected event.
+ * When present, timestamps belong here; root timestamp aliases are rejected
+ * by FinancialRecord write boundaries.
  */
 export interface FinancialRecordLifecycleV1 {
   doneAt?: UtcIsoString;

@@ -10,6 +10,7 @@ import {
 } from '@/data-store/datastore';
 import type { Item } from '@/types/entities';
 import { formatArchiveMonthKeyUTC } from '@/lib/utils/utc-utils';
+import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,7 @@ export async function GET(
     switch (entity) {
       case 'tasks': {
         const data = await getArchivedTasksByMonth(month);
-        return NextResponse.json(data);
+        return NextResponse.json(data.map(withTaskTimestampResponseAliases));
       }
       case 'sales': {
         const data = await getArchivedSalesByMonth(month);

@@ -53,14 +53,13 @@ export default function AutomationTaskModalContent({
   const [error, setError] = useState('');
 
   useEffect(() => {
-    const runtimeTask = task as (Task & { doneAt?: string | Date; collectedAt?: string | Date }) | null | undefined;
     setName(task?.name || '');
     setDescription(task?.description || '');
     setStation((task?.station || 'strategy') as Station);
     setStatus((task?.status || TaskStatus.CREATED) as TaskStatus);
     setOwnerId(task?.ownerIds?.[0] || '');
-    setDoneAt(runtimeTask?.doneAt ? new Date(runtimeTask.doneAt) : undefined);
-    setCollectedAt(runtimeTask?.collectedAt ? new Date(runtimeTask.collectedAt) : undefined);
+    setDoneAt((task as any)?.lifecycle?.doneAt ? new Date((task as any).lifecycle.doneAt) : undefined);
+    setCollectedAt((task as any)?.lifecycle?.collectedAt ? new Date((task as any).lifecycle.collectedAt) : undefined);
     setAutomationName((task as any)?.context?.automation?.automationName || 'monthly-close');
     setError('');
   }, [task]);
@@ -89,8 +88,6 @@ export default function AutomationTaskModalContent({
       status,
       station,
       ownerIds: ownerId ? [ownerId] : [],
-      doneAt,
-      collectedAt,
       lifecycle: {
         ...((task as any)?.lifecycle || {}),
         doneAt: doneAt || null,

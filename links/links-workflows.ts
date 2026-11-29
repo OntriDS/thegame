@@ -87,9 +87,7 @@ export async function syncTaskCharacterCounterpartyLinks(task: Task): Promise<vo
   if (desiredId) {
     desiredRelationships.push({
       id: desiredId,
-      relationship: (typeof (task as any).__counterparty?.role === 'string' && (task as any).__counterparty.role.toLowerCase() === 'beneficiary') ||
-        (typeof task.context?.counterparty?.role === 'string' && task.context.counterparty.role.toLowerCase() === 'beneficiary') ||
-        (typeof task.customerCharacterRole === 'string' && task.customerCharacterRole.toLowerCase() === 'beneficiary')
+      relationship: typeof (task as any).__counterparty?.role === 'string' && (task as any).__counterparty.role.toLowerCase() === 'beneficiary'
         ? 'beneficiary'
         : 'customer',
     });

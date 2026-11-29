@@ -28,7 +28,7 @@ import { BITCOIN_SATOSHIS_PER_BTC } from '@/lib/constants/financial-constants';
 import { buildFinrecTitleFromSaleParts, resolveCanonicalSaleTimelineDate } from '@/lib/utils/sale-auto-name-utils';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
-import { getTaskCounterpartyId } from '@/workflows/task-counterparty-resolution';
+import { getTaskCounterpartyId, getTaskCounterpartyRole } from '@/workflows/task-counterparty-resolution';
 import { getSaleCharacterId } from '@/lib/sale-character-id';
 import { resolveSaleCharacterId, resolveSaleOwnerId } from '@/lib/sale-relationship-selectors';
 import { extractMoneyValue, toMoney } from '@/lib/utils/financial-utils';
@@ -216,7 +216,7 @@ export async function createFinancialRecordFromTask(task: Task): Promise<Financi
       targetSiteId: task.targetSiteId,
       sourceTaskId: task.id,
       characterId: counterpartyId,
-      characterRelationship: task.context?.counterparty?.role || task.customerCharacterRole || CharacterRole.CUSTOMER,
+      characterRelationship: getTaskCounterpartyRole(task) || CharacterRole.CUSTOMER,
     });
 
     // Store the financial record
@@ -273,8 +273,7 @@ export async function updateFinancialRecordFromTask(task: Task, previousTask: Ta
       previousTask.siteId !== task.siteId ||
       previousTask.targetSiteId !== task.targetSiteId ||
       getTaskCounterpartyId(previousTask) !== getTaskCounterpartyId(task) ||
-      (previousTask.context?.counterparty?.role || previousTask.customerCharacterRole) !==
-      (task.context?.counterparty?.role || task.customerCharacterRole);
+      getTaskCounterpartyRole(previousTask) !== getTaskCounterpartyRole(task);
 
     if (!financialPropsChanged) {
       console.log(`[updateFinancialRecordFromTask] No financial properties changed for task ${task.id}, skipping update`);
@@ -305,7 +304,7 @@ export async function updateFinancialRecordFromTask(task: Task, previousTask: Ta
       targetSiteId: task.targetSiteId,
       sourceTaskId: task.id,
       characterId: getTaskCounterpartyId(task),
-      characterRelationship: task.context?.counterparty?.role || task.customerCharacterRole || CharacterRole.CUSTOMER,
+      characterRelationship: getTaskCounterpartyRole(task) || CharacterRole.CUSTOMER,
     });
 
     // Store the updated financial record

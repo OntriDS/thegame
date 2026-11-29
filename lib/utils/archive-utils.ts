@@ -1,11 +1,18 @@
 import type { Task, Sale, FinancialRecord, Item } from '@/types/entities';
+import { TaskType } from '@/types/enums';
 import { toUTC, getUTCNow } from './utc-utils';
+
+const TASK_TYPES = new Set<string>(Object.values(TaskType));
+
+function isTaskEntity(entity: Task | Sale | FinancialRecord | Item): entity is Task {
+  return TASK_TYPES.has(String((entity as Task).type));
+}
 
 /**
  * Get the month (1-12) for a given entity based on canonical month fields.
  * - FinancialRecord: entity.month
  * - Sale: saleDate (fallback createdAt)
- * - Task: doneAt → collectedAt → createdAt
+ * - Task: lifecycle.doneAt → lifecycle.collectedAt → createdAt
  * - Item: createdAt (active inventory context)
  */
 export function getEntityMonth(entity: Task | Sale | FinancialRecord | Item): number {
@@ -16,10 +23,14 @@ export function getEntityMonth(entity: Task | Sale | FinancialRecord | Item): nu
     const date = (entity as Sale).saleDate || (entity as any).createdAt;
     return date ? toUTC(date).getUTCMonth() + 1 : getUTCNow().getUTCMonth() + 1;
   }
-  if ((entity as any).collectedAt !== undefined || (entity as any).doneAt !== undefined || (entity as any).createdAt !== undefined) {
-    const anyEntity = entity as any;
+  if (isTaskEntity(entity)) {
+    const task = entity as Task;
     const date: Date | string | null =
-      anyEntity.doneAt || anyEntity.collectedAt || anyEntity.createdAt || null;
+      (task as any).lifecycle?.doneAt || (task as any).lifecycle?.collectedAt || task.createdAt || null;
+    return date ? toUTC(date).getUTCMonth() + 1 : getUTCNow().getUTCMonth() + 1;
+  }
+  if ((entity as any).createdAt !== undefined) {
+    const date = (entity as any).createdAt as Date | string | null;
     return date ? toUTC(date).getUTCMonth() + 1 : getUTCNow().getUTCMonth() + 1;
   }
   return getUTCNow().getUTCMonth() + 1;
@@ -29,7 +40,7 @@ export function getEntityMonth(entity: Task | Sale | FinancialRecord | Item): nu
  * Get the year (YYYY) for a given entity based on canonical month fields.
  * - FinancialRecord: entity.year
  * - Sale: saleDate (fallback createdAt)
- * - Task: doneAt → collectedAt → createdAt
+ * - Task: lifecycle.doneAt → lifecycle.collectedAt → createdAt
  * - Item: createdAt (active inventory context)
  */
 export function getEntityYear(entity: Task | Sale | FinancialRecord | Item): number {
@@ -40,10 +51,14 @@ export function getEntityYear(entity: Task | Sale | FinancialRecord | Item): num
     const date = (entity as Sale).saleDate || (entity as any).createdAt;
     return date ? toUTC(date).getUTCFullYear() : getUTCNow().getUTCFullYear();
   }
-  if ((entity as any).collectedAt !== undefined || (entity as any).doneAt !== undefined || (entity as any).createdAt !== undefined) {
-    const anyEntity = entity as any;
+  if (isTaskEntity(entity)) {
+    const task = entity as Task;
     const date: Date | string | null =
-      anyEntity.doneAt || anyEntity.collectedAt || anyEntity.createdAt || null;
+      (task as any).lifecycle?.doneAt || (task as any).lifecycle?.collectedAt || task.createdAt || null;
+    return date ? toUTC(date).getUTCFullYear() : getUTCNow().getUTCFullYear();
+  }
+  if ((entity as any).createdAt !== undefined) {
+    const date = (entity as any).createdAt as Date | string | null;
     return date ? toUTC(date).getUTCFullYear() : getUTCNow().getUTCFullYear();
   }
   return getUTCNow().getUTCFullYear();

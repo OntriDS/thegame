@@ -175,38 +175,34 @@ const syncEcosystemCharacterSnapshot = async (character: Character): Promise<voi
 };
 
 // TASKS
-// Root dates are accepted while callers transition, but they never persist on
-// canonical Task rows. This helper keeps older callers operational while each
-// task workflow moves to the lifecycle facet.
-const withTaskLifecycleCompatibility = (task: Task): Task => {
-  const lifecycle = (task as any).lifecycle;
-  if (!lifecycle || typeof lifecycle !== 'object') return task;
-  return {
-    ...task,
-    ...(lifecycle.doneAt !== undefined ? { doneAt: lifecycle.doneAt } : {}),
-    ...(lifecycle.collectedAt !== undefined ? { collectedAt: lifecycle.collectedAt } : {}),
-  } as Task;
-};
-
 const taskLifecycleForPersistence = (task: Task): Record<string, unknown> | undefined => {
   const hasCanonicalLifecycle = Boolean((task as any).lifecycle && typeof (task as any).lifecycle === 'object');
   const lifecycle = { ...(hasCanonicalLifecycle ? (task as any).lifecycle : {}) };
-  // Explicit lifecycle data is authoritative. Root dates are accepted only for
-  // legacy callers that have not supplied the canonical facet at all.
-  if (!hasCanonicalLifecycle && Object.prototype.hasOwnProperty.call(task, 'doneAt')) {
-    if ((task as any).doneAt == null) delete lifecycle.doneAt;
-    else lifecycle.doneAt = (task as any).doneAt;
-  }
-  if (!hasCanonicalLifecycle && Object.prototype.hasOwnProperty.call(task, 'collectedAt')) {
-    if ((task as any).collectedAt == null) delete lifecycle.collectedAt;
-    else lifecycle.collectedAt = (task as any).collectedAt;
-  }
   if (lifecycle.doneAt == null) delete lifecycle.doneAt;
   if (lifecycle.collectedAt == null) delete lifecycle.collectedAt;
   return Object.keys(lifecycle).length ? lifecycle : undefined;
 };
 
 export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: boolean; skipLinkEffects?: boolean; skipDuplicateCheck?: boolean }): Promise<Task> {
+  const retiredTimestampFields = ['doneAt', 'collectedAt'].filter((field) =>
+    Object.prototype.hasOwnProperty.call(task, field)
+  );
+  if (retiredTimestampFields.length > 0) {
+    throw new Error(`Task persistence rejects root timestamp fields: ${retiredTimestampFields.join(', ')}; use lifecycle.`);
+  }
+
+  const retiredCounterpartyFields = ['characterId', 'counterpartyCharacterId', 'counterpartyRole', 'customerCharacterRole'];
+  const suppliedRetiredFields = retiredCounterpartyFields.filter((field) =>
+    Object.prototype.hasOwnProperty.call(task, field)
+  );
+  if (suppliedRetiredFields.length > 0 || Object.prototype.hasOwnProperty.call(task.context || {}, 'counterparty')) {
+    const rejected = [
+      ...suppliedRetiredFields,
+      ...(Object.prototype.hasOwnProperty.call(task.context || {}, 'counterparty') ? ['context.counterparty'] : []),
+    ];
+    throw new Error(`Task persistence rejects retired counterparty fields: ${rejected.join(', ')}`);
+  }
+
   // Explicitly block self-referential parent assignment (circular reference)
   if (task.parentId && task.parentId === task.id) {
     console.warn(`[Datastore] Prevented Task ${task.id} from becoming its own parent.`);
@@ -214,7 +210,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   }
 
   const previousRaw = await repoGetTaskById(task.id);
-  const previous = previousRaw ? withTaskLifecycleCompatibility(previousRaw) : null;
+  const previous = previousRaw;
   const hasOwnerSelection = Object.prototype.hasOwnProperty.call(task, 'ownerIds');
   const requestedOwnerIds = hasOwnerSelection ? [...(task.ownerIds || [])] : undefined;
   let normalizedTask =
@@ -222,10 +218,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
       ? { ...task, priority: TaskPriority.NORMAL }
       : task;
   normalizedTask = normalizeTaskOutputTaxonomy(normalizedTask);
-  const rawTaskCounterparty = (normalizedTask as any).__counterparty || (normalizedTask as any).context?.counterparty || null;
-  const taskCounterparty = rawTaskCounterparty?.counterpartyId
-    ? { id: rawTaskCounterparty.counterpartyId, role: rawTaskCounterparty.role }
-    : rawTaskCounterparty;
+  const taskCounterparty = (normalizedTask as any).__counterparty || null;
   // The envelope is owned by the persistence boundary. Modal payloads may omit
   // version, but a persisted Task may not: new rows start at 0 and every update
   // advances from the stored version.
@@ -233,7 +226,6 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
     ? { ...(normalizedTask as any).context }
     : undefined;
   if (persistedContext) {
-    delete persistedContext.counterparty;
     delete persistedContext.kind;
     delete persistedContext.schemaVersion;
     if (persistedContext.recurrence) {
@@ -249,8 +241,6 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   } as Task;
   const lifecycle = taskLifecycleForPersistence(normalizedTask);
   if (lifecycle) (persistedTask as any).lifecycle = lifecycle;
-  delete (persistedTask as any).doneAt;
-  delete (persistedTask as any).collectedAt;
   // Capture legacy fields for link creation
   const { siteId, targetSiteId, parentId } = persistedTask as any;
   delete (persistedTask as any).siteId;
@@ -260,7 +250,6 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   delete (persistedTask as any).__counterparty;
   
   const saved = await repoUpsertTask(persistedTask);
-  const runtimeSaved = withTaskLifecycleCompatibility(saved);
 
   // Identity Shield: Time-Window Deduplication (30 seconds)
   // Only apply to NEW tasks (no previous record found) to allow updates
@@ -317,14 +306,14 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   }
 
   // Phase 2: Rolling Summary Update
-  await SummaryService.updateTaskCounters(runtimeSaved, previous || undefined);
+  await SummaryService.updateTaskCounters(saved, previous || undefined);
 
   // Task completion effects resolve the owner through TASK_CHARACTER Links.
   // Create/reconcile those Links before running the workflow so point staging
   // never races the relationship materialization.
   if (!options?.skipLinkEffects) {
     const linkInput = {
-      ...runtimeSaved,
+      ...saved,
       ...(siteId !== undefined ? { siteId } : {}),
       ...(targetSiteId !== undefined ? { targetSiteId } : {}),
       ...(parentId !== undefined ? { parentId } : {}),
@@ -337,7 +326,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   if (!options?.skipWorkflowEffects) {
     const { onTaskUpsert } = await import('@/workflows/entities-workflows/task.workflow');
     await onTaskUpsert(
-      taskCounterparty ? ({ ...runtimeSaved, parentId, __counterparty: taskCounterparty } as Task) : ({ ...runtimeSaved, parentId } as Task),
+      taskCounterparty ? ({ ...saved, parentId, __counterparty: taskCounterparty } as Task) : ({ ...saved, parentId } as Task),
       previous || undefined
     );
   }
@@ -357,7 +346,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
           ...(taskCounterparty ? { __counterparty: taskCounterparty } : {}),
         }
       : {
-          ...runtimeSaved,
+          ...saved,
           ...(siteId !== undefined ? { siteId } : {}),
           ...(targetSiteId !== undefined ? { targetSiteId } : {}),
           ...(parentId !== undefined ? { parentId } : {}),
@@ -366,7 +355,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
     await processLinkEntity(linkInput, EntityType.TASK);
   }
 
-  return runtimeSaved;
+  return saved;
 }
 
 export async function hydrateTaskCompatibility(task: Task): Promise<Task> {
@@ -383,7 +372,7 @@ export async function hydrateTaskCompatibility(task: Task): Promise<Task> {
   const counterpartyLink = sourceLinks.find(l => l.linkType === 'TASK_CHARACTER' && (l.relationship === 'beneficiary' || l.relationship === 'customer'));
   
   return {
-    ...withTaskLifecycleCompatibility(task),
+    ...task,
     ...(parentLink ? { parentId: parentLink.target.id } : { parentId: task.parentId || null }),
     ...(ownerLinks.length > 0 ? { ownerIds: ownerLinks.map(l => l.target.id) } : { ownerIds: task.ownerIds || [] }),
     ...(siteLink ? { siteId: siteLink.target.id } : { siteId: (task as any).siteId || null }),
@@ -438,7 +427,7 @@ async function hydrateTasksCompatibilityBulk(tasks: Task[]): Promise<Task[]> {
     const counterparty = counterpartyMap.get(task.id);
 
     return {
-      ...withTaskLifecycleCompatibility(task),
+      ...task,
       ...(parentId ? { parentId } : { parentId: task.parentId || null }),
       ...(ownerIds && ownerIds.length > 0 ? { ownerIds } : { ownerIds: task.ownerIds || [] }),
       ...(siteId ? { siteId } : { siteId: task.siteId || null }),
@@ -2288,7 +2277,7 @@ export async function getPlayerArchiveEventsByMonth(mmyy: string): Promise<Playe
         sourceType: 'task',
         sourceId: task.id,
         description: task.name,
-        date: toUTCISOString(task.collectedAt ?? task.doneAt ?? getUTCNow()),
+        date: toUTCISOString((task as any).lifecycle?.collectedAt ?? (task as any).lifecycle?.doneAt ?? getUTCNow()),
         points: {
           hp: task.context?.rewardIntent?.points?.hp ?? 0,
           fp: task.context?.rewardIntent?.points?.fp ?? 0,

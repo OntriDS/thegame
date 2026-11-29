@@ -83,8 +83,8 @@ function formatTaskHistoryDate(value: unknown): string {
     return isNaN(d.getTime()) ? 'Unknown' : format(d, 'PP');
 }
 
-const taskDoneAt = (task: Task | EnrichedTask) => (task as any).lifecycle?.doneAt ?? (task as any).doneAt;
-const taskCollectedAt = (task: Task | EnrichedTask) => (task as any).lifecycle?.collectedAt ?? (task as any).collectedAt;
+const taskDoneAt = (task: Task | EnrichedTask) => (task as any).lifecycle?.doneAt;
+const taskCollectedAt = (task: Task | EnrichedTask) => (task as any).lifecycle?.collectedAt;
 
 /** Timeline line for History rows: Done + Collected, or Failed (no collection). */
 function TaskHistoryDoneCollectedLine({ task }: { task: Task | EnrichedTask }) {

@@ -5,9 +5,10 @@ import { TaskStatus, TaskType, EntityType, LinkType } from '@/types/enums';
 import { getActiveTasks, getAllTasks, getTaskById, upsertTask } from '@/data-store/datastore';
 import { getLinksFor, createLink, removeLink } from '@/links/link-registry';
 import { randomUUID } from 'crypto';
-import type { Task, Link } from '@/types/entities';
+import type { Task, TaskTimestampCommandInputV1, Link } from '@/types/entities';
 import { getUTCNow, endOfMonthUTC } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
+import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 
 /**
  * M2M Tasks API Endpoint
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
         const progressVal = typeof task.progress === 'object' ? task.progress?.percentage : task.progress;
         if (progressVal !== undefined && Number(progressVal) < 100) return;
 
-        const taskDoneAt = task.lifecycle?.doneAt ?? task.doneAt;
+        const taskDoneAt = task.lifecycle?.doneAt;
         if (!taskDoneAt) return;
         const doneDate = new Date(taskDoneAt);
         if (!Number.isFinite(doneDate.getTime())) return;
@@ -142,7 +143,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      tasks: tasksWithParentNames,
+      tasks: tasksWithParentNames.map(withTaskTimestampResponseAliases),
       doneThisMonth,
     });
   } catch (error) {
@@ -159,7 +160,7 @@ export async function PATCH(request: NextRequest) {
     const authFailure = await verifyM2MRequest(request);
     if (authFailure) return authFailure;
 
-    const body = await request.json();
+    const body = await request.json() as TaskTimestampCommandInputV1 & Record<string, any>;
     const {
       id,
       status,
@@ -272,21 +273,21 @@ export async function PATCH(request: NextRequest) {
 
     const preserveDoneAt =
       !status
-        ? (task.lifecycle?.doneAt ?? task.doneAt)
+        ? task.lifecycle?.doneAt
         : isRevertingFromTerminal
           ? undefined
           : isTerminalStatus(nextStatus)
-            ? (task.lifecycle?.doneAt ?? task.doneAt ?? getUTCNow())
-            : (task.lifecycle?.doneAt ?? task.doneAt);
+            ? (task.lifecycle?.doneAt ?? getUTCNow())
+            : task.lifecycle?.doneAt;
 
     const preserveCollectedAt =
       !status
-        ? (task.lifecycle?.collectedAt ?? task.collectedAt)
+        ? task.lifecycle?.collectedAt
         : isRevertingFromTerminal
           ? undefined
           : nextStatus === TaskStatus.COLLECTED
-            ? (task.lifecycle?.collectedAt ?? task.collectedAt ?? ((task.lifecycle?.doneAt ?? task.doneAt) ? endOfMonthUTC(task.lifecycle?.doneAt ?? task.doneAt) : getUTCNow()))
-            : (task.lifecycle?.collectedAt ?? task.collectedAt);
+            ? (task.lifecycle?.collectedAt ?? (task.lifecycle?.doneAt ? endOfMonthUTC(task.lifecycle.doneAt) : getUTCNow()))
+            : task.lifecycle?.collectedAt;
 
     const incomingDoneAt = explicitDoneAt;
     const incomingCollectedAt = explicitCollectedAt;
@@ -413,7 +414,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      task: saved,
+      task: withTaskTimestampResponseAliases(saved),
     });
   } catch (error) {
     console.error('[M2M Tasks PATCH] Error:', error);

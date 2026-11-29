@@ -843,14 +843,6 @@ async function getTemplateLinkReferences(template: Task) {
       id: counterpartyLink.target.id,
       role: String(counterpartyLink.relationship).toLowerCase() === 'beneficiary' ? 'beneficiary' : 'customer',
     };
-  } else {
-    const legacy = (template as any).context?.counterparty;
-    if (legacy?.counterpartyId || legacy?.id) {
-      counterparty = {
-        id: legacy.counterpartyId || legacy.id,
-        role: String(legacy.role || '').toLowerCase() === 'beneficiary' ? 'beneficiary' : 'customer',
-      };
-    }
   }
 
   return {
@@ -874,10 +866,7 @@ function buildCanonicalInstanceContext(template: Task, originTemplateId: string)
   if (productionPlan && (productionPlan.outputItemType || productionPlan.outputItemName || (template as any).outputItemId)) {
     context.productionPlan = productionPlan;
   }
-  if (source.counterparty?.counterpartyId || source.newCustomerName) {
-    context.counterparty = source.counterparty;
-    if (source.newCustomerName) context.newCustomerName = source.newCustomerName;
-  }
+  if (source.newCustomerName) context.newCustomerName = source.newCustomerName;
   if (source.rewardIntent && Object.values(source.rewardIntent.points || {}).some((value: unknown) => Number(value) > 0)) {
     context.rewardIntent = source.rewardIntent;
   }
@@ -890,8 +879,8 @@ function buildCanonicalInstanceContext(template: Task, originTemplateId: string)
 function getCanonicalSpawnBase(template: Task): Record<string, unknown> {
   const raw = template as any;
   const {
-    characterId, links, isCollected, frequencyConfig,
-    customerCharacterRole, newCustomerName, jungleCoins, rewards,
+    links, isCollected, frequencyConfig,
+    newCustomerName, jungleCoins, rewards,
     outputItemType, outputItemSubType, outputQuantity, outputUnitCost,
     outputItemName, outputItemPrice, outputItemCollection, outputItemStatus,
     isNewItem, isSold, isNotPaid, isNotCharged, playerCharacterId,

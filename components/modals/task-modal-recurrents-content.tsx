@@ -224,8 +224,8 @@ export default function RecurrentTreeModalContent({
       // Convert UTC midnight dates back to local for display
       const execTask = existingTask as any;
       setDueDate(execTask.schedule?.dueDate ? new Date(execTask.schedule.dueDate) : execTask.dueDate ? new Date(execTask.dueDate) : undefined);
-      setLocalDoneAt(execTask.doneAt ? new Date(execTask.doneAt) : undefined);
-      setLocalCollectedAt(execTask.collectedAt ? new Date(execTask.collectedAt) : undefined);
+      setLocalDoneAt(execTask.lifecycle?.doneAt ? new Date(execTask.lifecycle.doneAt) : undefined);
+      setLocalCollectedAt(execTask.lifecycle?.collectedAt ? new Date(execTask.lifecycle.collectedAt) : undefined);
       const existingStart = getTaskScheduledStart(existingTask);
       if (existingStart) {
         const start = new Date(existingStart);
@@ -272,18 +272,8 @@ export default function RecurrentTreeModalContent({
           : ItemStatus.FOR_SALE)
       );
       setSelectedItemId(existingTask.outputItemId || '');
-      const existingTaskCounterpartyId =
-        existingTask.context?.counterparty?.counterpartyId ??
-        // Read-only migration fallback for tasks saved before TASK_CHARACTER
-        // became the authority. The next save uses __counterparty and removes
-        // these legacy root fields.
-        (existingTask as any).counterpartyCharacterId ??
-        execTask.characterId ??
-        null;
-      const existingTaskCounterpartyRole =
-        existingTask.context?.counterparty?.role ??
-        (existingTask as any).counterpartyRole ??
-        execTask.customerCharacterRole;
+      const existingTaskCounterpartyId = execTask.__counterparty?.id ?? null;
+      const existingTaskCounterpartyRole = execTask.__counterparty?.role;
       setCustomerCharacterId(existingTaskCounterpartyId);
       setIsNewCustomer(!Boolean(existingTaskCounterpartyId));
       setNewCustomerName(execTask.newCustomerName || '');

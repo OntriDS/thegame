@@ -84,7 +84,7 @@ export class MonthlyCloseProcessManager {
       if (!claim) continue;
       try {
         const taskRuntime = task as any;
-        const done = taskRuntime.lifecycle?.doneAt ?? taskRuntime.doneAt;
+        const done = taskRuntime.lifecycle?.doneAt;
         await upsertTask({
           ...task,
           status: TaskStatus.COLLECTED,

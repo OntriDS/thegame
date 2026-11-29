@@ -215,7 +215,7 @@ describe('entity-test: full Task collected', () => {
 
     expect(task.status).toBe(TaskStatus.COLLECTED);
     expect((task as any).progress).toEqual({ percentage: 100 });
-    expect((task as any).collectedAt).toEqual(expect.any(String));
+    expect((task as any).lifecycle?.collectedAt).toEqual(expect.any(String));
     expect(items).toHaveLength(1);
     expect(financials.length).toBeGreaterThanOrEqual(1);
     expect(pointEvidence).toHaveLength(1);

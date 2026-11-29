@@ -43,8 +43,8 @@
       }
     },
     "lifecycle": {
-      "chargedAt": "2026-08-22T16:37:35.473Z",
-      "doneAt": "2026-08-22T16:37:35.473Z"
+      "chargedAt": "2026-11-29T18:12:39.531Z",
+      "doneAt": "2026-11-29T18:12:39.531Z"
     },
     "context": {
       "source": "akiles-ecosystem",
@@ -65,16 +65,16 @@
         }
       }
     },
-    "createdAt": "2026-08-22T16:37:35.473Z",
-    "updatedAt": "2026-08-22T16:37:35.473Z"
+    "createdAt": "2026-11-29T18:12:39.531Z",
+    "updatedAt": "2026-11-29T18:12:39.531Z"
   },
   "financials": [
     {
       "id": "finrec-entity-test-sale-online-full",
-      "name": "online sale • HQ • 22-08-26",
+      "name": "online sale • hq • 29-11-26",
       "description": "Sale-sourced financial · entity-test-sale-online-full",
       "year": 2026,
-      "month": 8,
+      "month": 11,
       "station": "online-sales",
       "type": "company",
       "salesChannel": "online-sales",
@@ -91,31 +91,17 @@
         "currency": "USD"
       },
       "lifecycle": {
-        "doneAt": "2026-08-22T16:37:35.473Z"
+        "doneAt": "2026-11-29T18:12:39.531Z"
       },
-      "createdAt": "2026-08-22T16:37:46.812Z",
-      "updatedAt": "2026-08-22T16:37:46.812Z",
+      "createdAt": "2026-11-29T18:12:54.238Z",
+      "updatedAt": "2026-11-29T18:12:54.238Z",
       "schemaVersion": 1,
       "version": 0
     }
   ],
   "links": [
     {
-      "id": "bbda2ba8-00d0-499b-ab37-7c1aa70d8520",
-      "linkType": "SALE_ITEM",
-      "source": {
-        "type": "sale",
-        "id": "entity-test-sale-online-full"
-      },
-      "target": {
-        "type": "item",
-        "id": "entity-test-item-online-full-sold-online-line-full"
-      },
-      "relationship": "sold-item",
-      "createdAt": "2026-08-22T16:38:02.032Z"
-    },
-    {
-      "id": "5d91747f-bc6f-48d2-95c4-d22f81ee22be",
+      "id": "80fbc9a7-17bf-40bc-9249-b1bb861ac12b",
       "linkType": "SALE_SITE",
       "source": {
         "type": "sale",
@@ -126,10 +112,10 @@
         "id": "hq"
       },
       "relationship": "sold-at",
-      "createdAt": "2026-08-22T16:37:40.162Z"
+      "createdAt": "2026-11-29T18:12:44.475Z"
     },
     {
-      "id": "7c5293df-82a0-4db0-8e04-a96b7f9b26f3",
+      "id": "4390b87a-15b1-4f4b-8f02-38eef246aca6",
       "linkType": "SALE_CHARACTER",
       "source": {
         "type": "sale",
@@ -137,13 +123,13 @@
       },
       "target": {
         "type": "character",
-        "id": "45ab6bf0-d5ed-408a-bbf3-202e927e0373"
+        "id": "character-1771120343563-8yntf39sy"
       },
       "relationship": "customer",
-      "createdAt": "2026-08-22T16:37:41.440Z"
+      "createdAt": "2026-11-29T18:12:45.901Z"
     },
     {
-      "id": "d512f5f3-f120-4c6b-8b6a-0da745e81a05",
+      "id": "b095a4fa-7119-445c-b92f-b0fecd63fe41",
       "linkType": "SALE_ITEM",
       "source": {
         "type": "sale",
@@ -154,10 +140,10 @@
         "id": "entity-test-item-online-full"
       },
       "relationship": "sold-item",
-      "createdAt": "2026-08-22T16:37:46.412Z"
+      "createdAt": "2026-11-29T18:12:53.147Z"
     },
     {
-      "id": "56ddf16a-baf0-4ef8-8456-11ec6df37c66",
+      "id": "e3727726-7eb0-4ec8-bf73-4e7e47f2c980",
       "linkType": "SALE_FINREC",
       "source": {
         "type": "sale",
@@ -168,7 +154,21 @@
         "id": "finrec-entity-test-sale-online-full"
       },
       "relationship": "sale-record",
-      "createdAt": "2026-08-22T16:37:53.494Z"
+      "createdAt": "2026-11-29T18:13:00.394Z"
+    },
+    {
+      "id": "e55bab4d-62e5-44af-974b-3d0bf86ea501",
+      "linkType": "SALE_ITEM",
+      "source": {
+        "type": "sale",
+        "id": "entity-test-sale-online-full"
+      },
+      "target": {
+        "type": "item",
+        "id": "entity-test-item-online-full-sold-online-line-full"
+      },
+      "relationship": "sold-item",
+      "createdAt": "2026-11-29T18:13:12.302Z"
     }
   ],
   "soldItems": [
@@ -202,15 +202,15 @@
         "collection": "no-collection",
         "year": 2026,
         "restockToTarget": false,
-        "soldAt": "2026-08-22T16:37:35.473Z"
+        "soldAt": "2026-11-29T18:12:39.531Z"
       },
-      "createdAt": "2026-08-22T16:37:35.473Z",
-      "updatedAt": "2026-08-22T16:37:57.564Z",
+      "createdAt": "2026-11-29T18:12:39.531Z",
+      "updatedAt": "2026-11-29T18:13:08.425Z",
       "schemaVersion": 1,
-      "version": 0,
-      "quantitySold": 1,
+      "version": 1,
       "sourceRecordId": "entity-test-sale-online-full",
-      "description": "Sold in Pagadito (22-08-2026)"
+      "description": "Sold in Bruce (Client) (29-11-2026)",
+      "quantitySold": 1
     }
   ]
 }

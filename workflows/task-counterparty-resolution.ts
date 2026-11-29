@@ -9,7 +9,7 @@ import { getLinksFor } from '@/links/link-registry';
 import { getSaleCharacterId } from '@/lib/sale-character-id';
 import { resolveSaleCharacterId } from '@/lib/sale-relationship-selectors';
 
-export type CounterpartyResolutionSource = 'task-field' | 'task-character-link' | 'sale-fallback' | 'none';
+export type CounterpartyResolutionSource = 'task-command' | 'task-character-link' | 'sale-fallback' | 'none';
 
 export interface ResolvedTaskCounterparty {
   characterId: string | null;
@@ -35,23 +35,15 @@ const normalizeId = (value: unknown): string | null => {
 
 async function resolveByTaskFields(task: Task): Promise<ResolvedTaskCounterparty | null> {
   const commandCounterparty = (task as any).__counterparty;
-  if (commandCounterparty?.id) {
+  const characterId = normalizeId(commandCounterparty?.id);
+  if (characterId) {
     return {
-      characterId: normalizeId(commandCounterparty.id),
+      characterId,
       characterRole: normalizeRole(commandCounterparty.role) || CharacterRole.CUSTOMER,
-      source: 'task-field',
+      source: 'task-command',
     };
   }
-  const characterId = getTaskCounterpartyId(task);
-  if (!characterId) return null;
-
-  const characterRole = normalizeRole(task.context?.counterparty?.role) ??
-    // Read-only migration fallback for records written before TASK_CHARACTER
-    // became canonical. These fields are never written back.
-    normalizeRole((task as any).counterpartyRole) ??
-    normalizeRole(task.customerCharacterRole) ??
-    CharacterRole.CUSTOMER;
-  return { characterId, characterRole, source: 'task-field' };
+  return null;
 }
 
 async function resolveByTaskCharacterLink(taskId: string): Promise<ResolvedTaskCounterparty | null> {
@@ -102,31 +94,27 @@ export async function resolveCounterpartyForTask(task: Task): Promise<ResolvedTa
 
 export const getTaskCounterpartyId = (task?: Task | null): string | null => {
   if (!task) return null;
-  return normalizeId((task as any).__counterparty?.id) ||
-    normalizeId(task.context?.counterparty?.counterpartyId) ||
-    // Read-only migration fallback; canonical persistence is the link.
-    normalizeId((task as any).counterpartyCharacterId) ||
-    normalizeId(task.characterId);
+  return normalizeId((task as any).__counterparty?.id);
+};
+
+export const getTaskCounterpartyRole = (task?: Task | null): CustomerCounterpartyRole | null => {
+  if (!task) return null;
+  return normalizeRole((task as any).__counterparty?.role);
 };
 
 export function withResolvedTaskCounterparty(task: Task, resolution: ResolvedTaskCounterparty): Task {
   const currentCharacterId = getTaskCounterpartyId(task);
   if (
     currentCharacterId === resolution.characterId &&
-    task.customerCharacterRole === resolution.characterRole
+    getTaskCounterpartyRole(task) === resolution.characterRole
   ) {
     return task;
   }
 
-  const characterRole =
-    resolution.characterRole !== null
-      ? resolution.characterRole
-      : (task.customerCharacterRole as CustomerCounterpartyRole | undefined);
-
   return {
     ...task,
     __counterparty: resolution.characterId
-      ? { id: resolution.characterId, role: characterRole }
+      ? { id: resolution.characterId, role: resolution.characterRole || CharacterRole.CUSTOMER }
       : null,
   };
 }

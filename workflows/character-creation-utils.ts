@@ -10,6 +10,7 @@ import { upsertCharacter } from '@/data-store/datastore';
 import { acquireEffectClaim, resolveEffectClaim, deleteEffectClaim, deleteEffectClaimsByPrefix } from '@/lib/domain/effects/effect-claim-store';
 import { EffectClaimStatus } from '@/types/enums';
 import { EffectKeys } from '@/data-store/keys';
+import { getTaskCounterpartyRole } from '@/workflows/task-counterparty-resolution';
 
 /**
  * Creates a Character entity from emissary fields
@@ -81,7 +82,7 @@ export async function createCharacterFromTask(task: Task): Promise<Character | n
     task.id,
     task.name,
     newCustomerName,
-    (task as any).__counterparty?.role || task.context?.counterparty?.role || task.customerCharacterRole || CharacterRole.CUSTOMER
+    getTaskCounterpartyRole(task) || CharacterRole.CUSTOMER
   );
 }
 

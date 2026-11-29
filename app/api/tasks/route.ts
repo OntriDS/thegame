@@ -2,7 +2,7 @@
 // app/api/tasks/route.ts
 import { NextResponse, NextRequest } from 'next/server';
 import { v4 as uuid } from 'uuid';
-import type { Task } from '@/types/entities';
+import type { Task, TaskCommandInputV1 } from '@/types/entities';
 import { TaskType, TaskStatus, TaskPriority } from '@/types/enums';
 import { getAllTasks, getActiveTasks, upsertTask, getTasksForMonth, getTaskById } from '@/data-store/datastore';
 import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
@@ -11,12 +11,7 @@ import { getUTCNow, endOfMonthUTC } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
 import { hasNonZeroTaskPoints, validateTaskRewardStatus } from '@/lib/task-reward-validation';
 import { getAutomationTaskId, getRegisteredAutomation } from '@/workflows/automation/automation-registry';
-
-const normalizeCharacterId = (value: unknown): string | null => {
-  if (typeof value !== 'string') return null;
-  const trimmed = value.trim();
-  return trimmed === '' ? null : trimmed;
-};
+import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 
 /** Automation is a persistent runnable definition. Its implementation is selected by the server registry. */
 function validateAutomationDefinition(taskBody: Record<string, any>): { error: string } | null {
@@ -92,7 +87,7 @@ export async function GET(req: NextRequest) {
       // This supports the "Active Task Tree" view which is not time-bound
       data = await getActiveTasks();
     }
-    return NextResponse.json(data);
+    return NextResponse.json(data.map(withTaskTimestampResponseAliases));
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch tasks' }, { status: 500 });
   }
@@ -103,17 +98,28 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const retiredCounterpartyFields = ['characterId', 'counterpartyCharacterId', 'counterpartyRole', 'customerCharacterRole'];
+    const suppliedRetiredFields = retiredCounterpartyFields.filter((field) =>
+      Object.prototype.hasOwnProperty.call(body, field)
+    );
+    const hasRetiredCounterpartyContext = Object.prototype.hasOwnProperty.call(body.context || {}, 'counterparty');
+    if (suppliedRetiredFields.length > 0 || hasRetiredCounterpartyContext) {
+      return NextResponse.json({
+        error: 'Task counterparty data must use the canonical __counterparty command input.',
+        retiredFields: [
+          ...suppliedRetiredFields,
+          ...(hasRetiredCounterpartyContext ? ['context.counterparty'] : []),
+        ],
+      }, { status: 400 });
+    }
     const { skipDuplicateCheck, ...taskData } = body as { skipDuplicateCheck?: boolean } & Record<string, unknown>;
-    const taskBody = taskData as unknown as Task;
+    const taskBody = taskData as unknown as TaskCommandInputV1;
     const isStructuralGroup = taskBody.type === TaskType.MISSION_GROUP || taskBody.type === TaskType.RECURRENT_GROUP;
     const automationValidation = validateAutomationDefinition(taskBody as any);
     if (automationValidation) return NextResponse.json(automationValidation, { status: 400 });
     const automationDefinition = taskBody.type === TaskType.AUTOMATION
       ? getRegisteredAutomation(taskBody.context?.automation?.automationType, taskBody.context?.automation?.automationName)
       : null;
-    const incomingTaskCharacterId = normalizeCharacterId((taskBody as { characterId?: string | null }).characterId);
-    const characterId = incomingTaskCharacterId;
-
     const cleanTaskBody = { ...(taskBody as unknown as Record<string, unknown>) } as Record<string, unknown>;
     if (isStructuralGroup) {
       // TaskGroupV1 is a logical container: no executable progress, schedule,
@@ -125,19 +131,20 @@ export async function POST(req: NextRequest) {
       delete cleanTaskBody.scheduledStart;
       delete cleanTaskBody.scheduledEnd;
       delete cleanTaskBody.lifecycle;
-      delete cleanTaskBody.doneAt;
-      delete cleanTaskBody.collectedAt;
     }
     const requestedOwnerIds = Array.isArray(taskBody.ownerIds) ? taskBody.ownerIds : undefined;
 
     // These fields are compatibility inputs only. New Task writes use the
     // canonical schedule/context facets and canonical Links.
-    delete cleanTaskBody.characterId;
     delete cleanTaskBody.links;
     delete cleanTaskBody.dueDate;
     delete cleanTaskBody.frequencyConfig;
     delete cleanTaskBody.isCollected;
     delete cleanTaskBody.ownerIds;
+    // Root timestamps are accepted only as command input and translated into
+    // the canonical lifecycle facet below.
+    delete cleanTaskBody.doneAt;
+    delete cleanTaskBody.collectedAt;
     // Relationship identity is persisted only through TASK_CHARACTER.
 
     if (cleanTaskBody.description === '') delete cleanTaskBody.description;
@@ -264,28 +271,38 @@ export async function POST(req: NextRequest) {
       isTerminalStatus(existingTask?.status as TaskStatus) &&
       Boolean(requestedStatus) &&
       !isTerminalStatus(requestedStatus);
-    const requestedDoneAt = !isStructuralGroup && taskBody.doneAt ? parseDateToUTC(taskBody.doneAt) : undefined;
-    const requestedCollectedAt = !isStructuralGroup && taskBody.collectedAt ? parseDateToUTC(taskBody.collectedAt) : undefined;
+    const hasLifecycleDoneAt = Object.prototype.hasOwnProperty.call(taskBody.lifecycle || {}, 'doneAt');
+    const hasLifecycleCollectedAt = Object.prototype.hasOwnProperty.call(taskBody.lifecycle || {}, 'collectedAt');
+    const hasRequestedDoneAt = Boolean(taskBody.doneAt) || hasLifecycleDoneAt;
+    const hasRequestedCollectedAt = Boolean(taskBody.collectedAt) || hasLifecycleCollectedAt;
+    const requestedDoneAtValue = taskBody.doneAt || taskBody.lifecycle?.doneAt;
+    const requestedCollectedAtValue = taskBody.collectedAt || taskBody.lifecycle?.collectedAt;
+    const requestedDoneAt = !isStructuralGroup && requestedDoneAtValue
+      ? parseDateToUTC(requestedDoneAtValue)
+      : undefined;
+    const requestedCollectedAt = !isStructuralGroup && requestedCollectedAtValue
+      ? parseDateToUTC(requestedCollectedAtValue)
+      : undefined;
     const shouldSetDoneAt = Boolean(requestedStatus) &&
       (requestedStatus === TaskStatus.DONE ||
         requestedStatus === TaskStatus.COLLECTED ||
         requestedStatus === TaskStatus.FAILED);
     const nextDoneAt =
-      requestedDoneAt !== undefined
+      hasRequestedDoneAt
         ? requestedDoneAt
         : isRevertingFromTerminal
           ? undefined
           : shouldSetDoneAt
-            ? (existingTask?.doneAt || getUTCNow())
-            : existingTask?.doneAt;
+          ? (existingTask?.lifecycle?.doneAt || getUTCNow())
+            : existingTask?.lifecycle?.doneAt;
     const nextCollectedAt =
-      requestedCollectedAt !== undefined
+      hasRequestedCollectedAt
         ? requestedCollectedAt
         : isRevertingFromTerminal
           ? undefined
           : requestedStatus === TaskStatus.COLLECTED
-            ? (existingTask?.collectedAt || (existingTask?.doneAt ? endOfMonthUTC(existingTask.doneAt) : getUTCNow()))
-            : existingTask?.collectedAt;
+          ? (existingTask?.lifecycle?.collectedAt || (existingTask?.lifecycle?.doneAt ? endOfMonthUTC(existingTask.lifecycle.doneAt) : getUTCNow()))
+            : existingTask?.lifecycle?.collectedAt;
     const existingProgress = typeof existingTask?.progress === 'object'
       ? Number((existingTask.progress as { percentage?: unknown }).percentage ?? 0)
       : Number(existingTask?.progress ?? 0);
@@ -313,8 +330,8 @@ export async function POST(req: NextRequest) {
           : undefined),
         lifecycle: {
           ...(taskBody.lifecycle || existingTask?.lifecycle || {}),
-          ...(requestedDoneAt !== undefined || requestedStatus ? { doneAt: nextDoneAt ?? null } : {}),
-          ...(requestedCollectedAt !== undefined || requestedStatus ? { collectedAt: nextCollectedAt ?? null } : {}),
+          ...(hasRequestedDoneAt || requestedStatus ? { doneAt: nextDoneAt ?? null } : {}),
+          ...(hasRequestedCollectedAt || requestedStatus ? { collectedAt: nextCollectedAt ?? null } : {}),
         },
         progress: { percentage: Number.isFinite(nextProgress) ? nextProgress : 0 },
       } : {}),
@@ -341,7 +358,7 @@ export async function POST(req: NextRequest) {
       } : undefined,
     } as unknown as Task;
     const saved = await upsertTask(task, { skipDuplicateCheck });
-    return NextResponse.json(saved);
+    return NextResponse.json(withTaskTimestampResponseAliases(saved));
   } catch (error) {
     console.error('[API] Error saving task:', error);
     return NextResponse.json(

@@ -283,7 +283,7 @@ function monthlyCloseInput(input: RunAutomationInput): { year: number; month: nu
 }
 
 type WeeklyScheduleRunInput =
-  | { operation: 'collect'; selectedDate: string }
+  | { operation: 'collect'; selectedDate: string; timeZone: string }
   | { operation: 'apply'; sourceRunId: string; changes: WeeklyScheduleChangeV1[] };
 
 function weeklyScheduleInput(input: RunAutomationInput): WeeklyScheduleRunInput {
@@ -304,12 +304,13 @@ function weeklyScheduleInput(input: RunAutomationInput): WeeklyScheduleRunInput 
   if (typeof selectedDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)) {
     throw new Error('WEEKLY_SCHEDULE_DATE_INVALID');
   }
-  return { operation: 'collect', selectedDate };
+  const timeZone = typeof raw.timeZone === 'string' && raw.timeZone.trim() ? raw.timeZone.trim() : 'UTC';
+  return { operation: 'collect', selectedDate, timeZone };
 }
 
 function weeklyScheduleExecutionId(taskId: string, input: WeeklyScheduleRunInput, requestId?: string): string {
   const runKey = input.operation === 'collect'
-    ? `collect:${input.selectedDate}`
+    ? `collect:${input.selectedDate}${input.timeZone === 'UTC' ? '' : `:${input.timeZone}`}`
     : `apply:${input.sourceRunId}`;
   return `automation:${taskId}:akiles-weekly-schedule:${runKey}:${requestId || randomUUID()}`;
 }
@@ -329,7 +330,7 @@ function baseWeeklyScheduleExecution(
     revision: 0,
     currentStep: 'pending',
     input: input.operation === 'collect'
-      ? { workflowType: 'akiles-weekly-schedule', operation: 'collect', selectedDate: input.selectedDate, ownerId }
+      ? { workflowType: 'akiles-weekly-schedule', operation: 'collect', selectedDate: input.selectedDate, ownerId, timeZone: input.timeZone }
       : { workflowType: 'akiles-weekly-schedule', operation: 'apply', sourceRunId: input.sourceRunId, changes: input.changes },
     completedSteps: [],
     stepOutcomes: {},
@@ -363,6 +364,9 @@ async function toWeeklyScheduleResult(taskId: string, execution: WorkflowExecuti
           selectedDate: progress.selectedDate,
           weekStartDate: progress.weekStartDate,
           weekEndDate: progress.weekEndDate,
+          weekStartAt: progress.weekStartAt,
+          weekEndAt: progress.weekEndAt,
+          timeZone: progress.timeZone,
           generatedAt: progress.generatedAt,
           owner: progress.owner,
           includedStatuses: progress.includedStatuses,
@@ -395,7 +399,7 @@ async function runAkilesWeeklyScheduleAutomation(
     let currentStep: string;
     let stepName: string;
     if (input.operation === 'collect') {
-      const packet = await collectAkilesWeeklySchedule(task, { selectedDate: input.selectedDate });
+      const packet = await collectAkilesWeeklySchedule(task, { selectedDate: input.selectedDate, timeZone: input.timeZone });
       progress = {
         ...packet,
         workflowType: 'akiles-weekly-schedule',

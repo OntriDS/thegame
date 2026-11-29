@@ -65,8 +65,8 @@ describe('entity-test: full Task completed', () => {
       siteId: site.id,
       parentId: parent.id,
       ownerIds: [owner.id],
+      __counterparty: { id: owner.id, role: 'beneficiary' },
       context: {
-        counterparty: { counterpartyId: owner.id, role: 'beneficiary' },
         financialIntent: {
           costIntent: { minorUnits: '5000', currency: 'USD' },
           revenueIntent: { minorUnits: '10000', currency: 'USD' },
@@ -100,10 +100,8 @@ describe('entity-test: full Task completed', () => {
       status: TaskStatus.DONE,
       progress: { percentage: 100 },
       ownerIds: [owner.id],
-      context: {
-        ...created.context,
-        counterparty: { counterpartyId: owner.id, role: 'beneficiary' },
-      },
+      __counterparty: { id: owner.id, role: 'beneficiary' },
+      context: { ...created.context },
       doneAt,
       updatedAt: doneAt,
     } as any, { skipDuplicateCheck: true });

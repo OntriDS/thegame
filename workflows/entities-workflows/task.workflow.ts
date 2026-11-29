@@ -50,9 +50,7 @@ import {
   uncascadeStatusFromInstances,
   getUndoneInstancesCount
 } from '@/lib/utils/recurrent-task-utils';
-import { resolveCounterpartyForTask, withResolvedTaskCounterparty, getTaskCounterpartyId } from '../task-counterparty-resolution';
-
-const STATE_FIELDS = ['status', 'progress', 'doneAt', 'collectedAt', 'siteId', 'targetSiteId'];
+import { resolveCounterpartyForTask, withResolvedTaskCounterparty, getTaskCounterpartyId, getTaskCounterpartyRole } from '../task-counterparty-resolution';
 
 const resolveTaskOutputSite = (task: Task): string | null => {
   if (task.targetSiteId && task.targetSiteId !== 'none') return task.targetSiteId;
@@ -434,11 +432,7 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
     const effectKey = EffectKeys.sideEffect('task', task.id, 'characterCreated');
     const charClaim = await acquireEffectClaim({ idempotencyKey: effectKey, ownerId: `task-workflow-${task.id}`, commandId: `create-char-${task.id}`, leaseSeconds: 60 });
     if (charClaim) {
-      const normalizedCustomerCharacterRole =
-        (taskForCounterparty as any).__counterparty?.role ??
-        taskForCounterparty.context?.counterparty?.role ??
-        taskForCounterparty.customerCharacterRole ??
-        CharacterRole.CUSTOMER;
+      const normalizedCustomerCharacterRole = getTaskCounterpartyRole(taskForCounterparty) || CharacterRole.CUSTOMER;
       const createdCharacter = await createCharacterFromTask(taskForCounterparty);
       if (createdCharacter) {
         // Update task with the created character ID
@@ -531,16 +525,15 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
     }
   }
 
-  const counterpartyPresent = Boolean(resolvedTaskForPropagation.characterId && resolvedTaskForPropagation.customerCharacterRole);
+  const counterpartyId = getTaskCounterpartyId(resolvedTaskForPropagation);
+  const counterpartyRole = getTaskCounterpartyRole(resolvedTaskForPropagation);
+  const counterpartyPresent = Boolean(counterpartyId && counterpartyRole);
   const counterpartyChanged =
     !resolvedPreviousTaskForPropagation ||
-    resolvedPreviousTaskForPropagation.characterId !== resolvedTaskForPropagation.characterId ||
-    resolvedPreviousTaskForPropagation.customerCharacterRole !== resolvedTaskForPropagation.customerCharacterRole;
+    getTaskCounterpartyId(resolvedPreviousTaskForPropagation) !== counterpartyId ||
+    getTaskCounterpartyRole(resolvedPreviousTaskForPropagation) !== counterpartyRole;
   if (counterpartyPresent && counterpartyChanged) {
-    await ensureCounterpartyRoleDatastore(
-      resolvedTaskForPropagation.characterId,
-      resolvedTaskForPropagation.customerCharacterRole
-    );
+    await ensureCounterpartyRoleDatastore(counterpartyId, counterpartyRole);
   }
 
   // Lean identity fields changed — cascade patch ALL log entries across ALL months and events

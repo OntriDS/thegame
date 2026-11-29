@@ -15,7 +15,8 @@ import { getAllCharacters, upsertCharacter } from '@/data-store/datastore';
 import { getPlayerRewards, resolveToPlayerIdMaybeCharacter } from './points-rewards-utils';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { getLinksFor } from '@/links/link-registry';
-import { getTaskCounterpartyId } from '@/workflows/task-counterparty-resolution';
+import { getTaskCounterpartyId, getTaskCounterpartyRole } from '@/workflows/task-counterparty-resolution';
+import { getFinancialCounterpartyId, getFinancialCounterpartyRole } from '@/lib/financial-record-counterparty-id';
 import { extractMoneyValue, toMoney } from '@/lib/utils/financial-utils';
 
 import { resolveTaskOwnerPlayerId } from './task-player-resolution';
@@ -117,7 +118,7 @@ export async function updateFinancialRecordsFromTask(
         (task.status === "PENDING") !== (previousTask.status === "PENDING") ||
         task.status !== previousTask.status ||
         getTaskCounterpartyId(task) !== getTaskCounterpartyId(previousTask) ||
-        task.customerCharacterRole !== previousTask.customerCharacterRole ||
+        getTaskCounterpartyRole(task) !== getTaskCounterpartyRole(previousTask) ||
         task.name !== previousTask.name ||
         task.station !== previousTask.station;
 
@@ -153,7 +154,7 @@ export async function updateFinancialRecordsFromTask(
             siteId: task.siteId,
             targetSiteId: task.targetSiteId,
             characterId: getTaskCounterpartyId(task),
-            characterRelationship: task.context?.counterparty?.role || task.customerCharacterRole || CharacterRole.CUSTOMER,
+            characterRelationship: getTaskCounterpartyRole(task) || CharacterRole.CUSTOMER,
           },
           name: task.name,
           station: task.station,
@@ -244,8 +245,8 @@ export async function updateTasksFromFinancialRecord(
         extractMoneyValue(record.revenue) !== extractMoneyValue(previousRecord.revenue) ||
         (record.status === FinancialStatus.PENDING) !== (previousRecord.status === "PENDING") ||
         record.context?.paymentObservation?.charged !== previousRecord.context?.paymentObservation?.charged ||
-        getTaskCounterpartyId(record as unknown as Task) !== getTaskCounterpartyId(previousRecord as unknown as Task) ||
-        (record as any).customerCharacterRole !== previousRecord.customerCharacterRole ||
+        getFinancialCounterpartyId(record) !== getFinancialCounterpartyId(previousRecord) ||
+        getFinancialCounterpartyRole(record) !== getFinancialCounterpartyRole(previousRecord) ||
         record.name !== previousRecord.name ||
         record.station !== previousRecord.station;
 
@@ -256,8 +257,12 @@ export async function updateTasksFromFinancialRecord(
           ...task,
           cost: record.cost,
           revenue: record.revenue,
-          characterId: getTaskCounterpartyId(record as unknown as Task),
-          customerCharacterRole: (record as any).customerCharacterRole || CharacterRole.CUSTOMER,
+          __counterparty: getFinancialCounterpartyId(record)
+            ? {
+                id: getFinancialCounterpartyId(record),
+                role: getFinancialCounterpartyRole(record) || CharacterRole.CUSTOMER,
+              }
+            : null,
           name: record.name,
           station: record.station,
           updatedAt: getUTCNow()
@@ -874,8 +879,11 @@ export function hasFinancialPropsChanged(newEntity: any, oldEntity: any): boolea
     newEntity.context?.paymentObservation?.charged !== oldEntity.context?.paymentObservation?.charged ||
     newEntity.name !== oldEntity.name ||
     newEntity.station !== oldEntity.station ||
-    getTaskCounterpartyId(newEntity as any) !== getTaskCounterpartyId(oldEntity as any) ||
-    newEntity.customerCharacterRole !== oldEntity.customerCharacterRole
+    ('year' in newEntity
+      ? getFinancialCounterpartyId(newEntity) !== getFinancialCounterpartyId(oldEntity) ||
+        getFinancialCounterpartyRole(newEntity) !== getFinancialCounterpartyRole(oldEntity)
+      : getTaskCounterpartyId(newEntity) !== getTaskCounterpartyId(oldEntity) ||
+        getTaskCounterpartyRole(newEntity) !== getTaskCounterpartyRole(oldEntity))
   );
 }
 

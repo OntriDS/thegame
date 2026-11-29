@@ -1,14 +1,13 @@
-import type { Task } from '@/types/entities';
+import type { Task, TaskApiResponseV1, TaskCommandInputV1 } from '@/types/entities';
 
 /**
- * Read Task lifecycle timestamps canonically while legacy root aliases are
- * still accepted at process boundaries. New persistence must use lifecycle.
+ * Read Task timestamps from their canonical lifecycle facet.
  */
 export const getTaskDoneAt = (task: Task | null | undefined) =>
-  (task as any)?.lifecycle?.doneAt ?? (task as any)?.doneAt;
+  (task as any)?.lifecycle?.doneAt;
 
 export const getTaskCollectedAt = (task: Task | null | undefined) =>
-  (task as any)?.lifecycle?.collectedAt ?? (task as any)?.collectedAt;
+  (task as any)?.lifecycle?.collectedAt;
 
 export const withTaskLifecycle = (
   task: Task,
@@ -24,7 +23,15 @@ export const withTaskLifecycle = (
     else lifecycle.collectedAt = patch.collectedAt;
   }
   const result: Record<string, unknown> = { ...task, lifecycle };
-  delete result.doneAt;
-  delete result.collectedAt;
   return result as unknown as Task;
+};
+
+/** Preserve the existing HTTP response shape while keeping internal Tasks canonical. */
+export const withTaskTimestampResponseAliases = (task: Task): TaskApiResponseV1 => {
+  const { doneAt: _doneAt, collectedAt: _collectedAt, ...canonicalTask } = task as TaskCommandInputV1;
+  return {
+    ...canonicalTask,
+    ...((task as any).lifecycle?.doneAt !== undefined ? { doneAt: (task as any).lifecycle.doneAt } : {}),
+    ...((task as any).lifecycle?.collectedAt !== undefined ? { collectedAt: (task as any).lifecycle.collectedAt } : {}),
+  } as TaskApiResponseV1;
 };

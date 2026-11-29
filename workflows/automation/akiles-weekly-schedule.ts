@@ -14,8 +14,10 @@ import { addDaysUTC, getUTCNow } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
 
 export interface AkilesWeeklyScheduleInput {
-  /** Any UTC calendar date within the requested week. */
+  /** Calendar date in timeZone within the requested week. */
   selectedDate: string;
+  /** IANA timezone for the selected calendar week. Defaults to UTC for older callers. */
+  timeZone?: string;
 }
 
 const INCLUDED_STATUSES = [
@@ -24,26 +26,69 @@ const INCLUDED_STATUSES = [
   TaskStatus.FINISHING,
 ] as const;
 
-function normalizeWeek(value: unknown): { selectedDate: string; weekStartDate: string; weekEndDate: string } {
+function localDateKey(utcMs: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date(utcMs));
+  const year = Number(parts.find((part) => part.type === 'year')?.value);
+  const month = Number(parts.find((part) => part.type === 'month')?.value);
+  const day = Number(parts.find((part) => part.type === 'day')?.value);
+  return year * 10000 + month * 100 + day;
+}
+
+function localDateStartUtc(year: number, month: number, day: number, timeZone: string): Date {
+  const wanted = year * 10000 + month * 100 + day;
+  // A calendar date in any supported IANA zone is within two days of its UTC date.
+  let low = Date.UTC(year, month - 1, day - 1);
+  let high = Date.UTC(year, month - 1, day + 2);
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (localDateKey(middle, timeZone) < wanted) low = middle + 1;
+    else high = middle;
+  }
+  if (localDateKey(low, timeZone) !== wanted) throw new Error('WEEKLY_SCHEDULE_LOCAL_DATE_UNAVAILABLE');
+  return new Date(low);
+}
+
+function normalizeWeek(value: unknown, requestedTimeZone?: unknown): {
+  selectedDate: string;
+  weekStartDate: string;
+  weekEndDate: string;
+  weekStartAt: string;
+  weekEndAt: string;
+  timeZone: string;
+} {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new Error('WEEKLY_SCHEDULE_DATE_INVALID');
   }
-
-  let selected: Date;
-  try {
-    selected = parseDateToUTC(value);
-  } catch {
+  const selected = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(selected.getTime()) || selected.toISOString().slice(0, 10) !== value) {
     throw new Error('WEEKLY_SCHEDULE_DATE_INVALID');
   }
-  if (selected.toISOString().slice(0, 10) !== value) throw new Error('WEEKLY_SCHEDULE_DATE_INVALID');
-
+  const timeZone = typeof requestedTimeZone === 'string' && requestedTimeZone.trim()
+    ? requestedTimeZone.trim()
+    : 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone }).format(selected);
+  } catch {
+    throw new Error('WEEKLY_SCHEDULE_TIMEZONE_INVALID');
+  }
   const mondayOffset = (selected.getUTCDay() + 6) % 7;
   const weekStart = addDaysUTC(selected, -mondayOffset);
+  const weekEndExclusive = addDaysUTC(weekStart, 7);
   const weekEnd = addDaysUTC(weekStart, 6);
+  const weekStartDate = weekStart.toISOString().slice(0, 10);
+  const weekEndDate = weekEnd.toISOString().slice(0, 10);
   return {
     selectedDate: value,
-    weekStartDate: weekStart.toISOString().slice(0, 10),
-    weekEndDate: weekEnd.toISOString().slice(0, 10),
+    weekStartDate,
+    weekEndDate,
+    weekStartAt: localDateStartUtc(weekStart.getUTCFullYear(), weekStart.getUTCMonth() + 1, weekStart.getUTCDate(), timeZone).toISOString(),
+    weekEndAt: localDateStartUtc(weekEndExclusive.getUTCFullYear(), weekEndExclusive.getUTCMonth() + 1, weekEndExclusive.getUTCDate(), timeZone).toISOString(),
+    timeZone,
   };
 }
 
@@ -80,7 +125,7 @@ export async function collectAkilesWeeklySchedule(
   const owner = await getCharacterById(ownerId);
   if (!owner || !owner.isActive) throw new Error('WEEKLY_SCHEDULE_OWNER_NOT_FOUND');
 
-  const week = normalizeWeek(input?.selectedDate);
+  const week = normalizeWeek(input?.selectedDate, input?.timeZone);
   const ownerLinks = await getLinksFor({ type: EntityType.CHARACTER, id: ownerId });
   const taskIds = [...new Set(ownerLinks
     .filter((link) => (
@@ -173,6 +218,14 @@ export async function applyAkilesWeeklySchedule(
   const owner = await getCharacterById(packet.owner.id);
   if (!owner || !owner.isActive) throw new Error('WEEKLY_SCHEDULE_OWNER_NOT_FOUND');
   const sourceTasks = new Map(packet.tasks.map((task) => [task.id, task]));
+  if (!packet.weekStartAt || !packet.weekEndAt) {
+    throw new Error('WEEKLY_SCHEDULE_PACKET_WEEK_BOUNDS_REQUIRED');
+  }
+  const rangeStart = Date.parse(packet.weekStartAt);
+  const rangeEnd = Date.parse(packet.weekEndAt);
+  if (!Number.isFinite(rangeStart) || !Number.isFinite(rangeEnd) || rangeStart >= rangeEnd) {
+    throw new Error('WEEKLY_SCHEDULE_PACKET_WEEK_INVALID');
+  }
   const changeById = new Map<string, WeeklyScheduleChangeV1>();
   const intervals = new Map<string, { start: string; end: string }>();
   for (const change of changes) {
@@ -185,8 +238,6 @@ export async function applyAkilesWeeklySchedule(
     }
     changeById.set(change.taskId, change);
     const interval = normalizedInterval(change);
-    const rangeStart = Date.parse(`${packet.weekStartDate}T00:00:00.000Z`);
-    const rangeEnd = Date.parse(`${packet.weekEndDate}T00:00:00.000Z`) + 24 * 60 * 60 * 1000;
     if (Date.parse(interval.start) < rangeStart || Date.parse(interval.end) > rangeEnd) {
       throw new Error('WEEKLY_SCHEDULE_INTERVAL_OUTSIDE_SELECTED_WEEK');
     }
