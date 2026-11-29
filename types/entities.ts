@@ -376,6 +376,7 @@ export interface WorkflowExecutionV1 {
 
 export type WorkflowInputV1 =
   | { workflowType: 'monthly-close'; year: number; month: number; mode: 'dry-run' | 'execute' }
+  /** @deprecated Persisted history only; no runner is registered. */
   | { workflowType: 'thegame-entities-period-audit'; year: number; months: number[] }
   | { workflowType: 'akiles-weekly-schedule'; operation: 'collect'; selectedDate: string; ownerId: EntityId }
   | { workflowType: 'akiles-weekly-schedule'; operation: 'apply'; sourceRunId: WorkflowId; changes: WeeklyScheduleChangeV1[] };
@@ -507,6 +508,7 @@ export interface PeriodAuditReferenceCheckV1 {
   findingsTruncated: boolean;
 }
 
+/** @deprecated Persisted history only; no runner is registered. */
 export interface PeriodAuditProgressV1 extends TheGamePeriodAuditPacketV1 {
   workflowType: 'thegame-entities-period-audit';
   completedAt?: UtcIsoString;
@@ -570,6 +572,7 @@ export interface MonthlyCloseReportAgentActionV1 {
   updatedAt: UtcIsoString;
 }
 
+/** @deprecated Persisted action history only; claim and completion are disabled. */
 export interface TheGamePeriodAuditReportAgentActionV1 {
   actionId: string;
   runId: WorkflowId;

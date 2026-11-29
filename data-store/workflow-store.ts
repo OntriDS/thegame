@@ -221,6 +221,7 @@ export async function claimNextAutomationAgentAction(
         local raw = redis.call('GET', KEYS[1])
         if not raw then return nil end
         local item = cjson.decode(raw)
+        if item.agentSlug ~= ARGV[4] or item.capability ~= 'create-monthly-close-report' then return nil end
         local claimable = item.status == 'pending' or item.status == 'failed-retryable' or (item.status == 'running' and item.claimExpiresAt and item.claimExpiresAt <= ARGV[1])
         if not claimable then return nil end
         item.status = 'running'
@@ -231,7 +232,7 @@ export async function claimNextAutomationAgentAction(
         return cjson.encode(item)
       `,
       [automationActionKey(actionId)],
-      [nowIso, claimToken, expiresIso],
+      [nowIso, claimToken, expiresIso, agentSlug],
     );
     if (result !== null) return parseLuaJsonResult<AutomationAgentActionV1>(result);
   }
@@ -247,6 +248,7 @@ export async function completeAutomationAgentAction(input: {
 }): Promise<AutomationAgentActionV1> {
   const action = await getAutomationAgentAction(input.actionId);
   if (!action) throw new Error('AUTOMATION_AGENT_ACTION_NOT_FOUND');
+  if (action.capability !== 'create-monthly-close-report') throw new Error('AUTOMATION_AGENT_ACTION_CAPABILITY_RETIRED');
   if (action.status !== 'running' || action.claimToken !== input.claimToken) {
     throw new Error('AUTOMATION_AGENT_ACTION_CLAIM_INVALID');
   }
@@ -255,10 +257,6 @@ export async function completeAutomationAgentAction(input: {
     const expected = action.mode === 'dry-run'
       ? `workspaces/administration-hq/monthly-close-reports/${period}-dry-run.md`
       : `workspaces/administration-hq/monthly-close-reports/${period}.md`;
-    if (input.resultRef !== expected) throw new Error('AUTOMATION_AGENT_ACTION_RESULT_REF_INVALID');
-  }
-  if (input.status === 'completed' && action.capability === 'create-thegame-period-audit-report') {
-    const expected = `workspaces/analysis-observatory/thegame-period-audit/${action.reportInput.year}.md`;
     if (input.resultRef !== expected) throw new Error('AUTOMATION_AGENT_ACTION_RESULT_REF_INVALID');
   }
   const updated = {

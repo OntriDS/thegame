@@ -22,7 +22,6 @@ import {
 import { getLinksFor } from '@/links/link-registry';
 import { EntityType, SaleStatus } from '@/types/enums';
 import type { Sale, FinancialRecord } from '@/types/entities';
-import { extractMoneyValue } from '@/lib/utils/financial-utils';
 import { iamService } from '@/lib/iam-service';
 import { INTEGRITY_ISSUES_CAP, type IntegrityAuditResult, type IntegrityIssue } from './types';
 
@@ -160,13 +159,7 @@ export async function auditLinkConsistency(month: number, year: number): Promise
 }
 
 function paymentLooksPresent(sale: Sale): boolean {
-  const pb = (sale.context as (Sale['context'] & { paymentBreakdown?: Record<string, Money> }) | undefined)
-    ?.paymentBreakdown;
-  const breakdownSum = pb
-    ? extractMoneyValue(pb.cashUSD) + extractMoneyValue(pb.cashCRC) + extractMoneyValue(pb.card) + extractMoneyValue(pb.bitcoin)
-    : 0;
-  const payArr = sale.payments?.length ?? 0;
-  return breakdownSum > 0 || payArr > 0;
+  return (sale.payments?.length ?? 0) > 0;
 }
 
 /**

@@ -1,13 +1,12 @@
 import type { Task } from '@/types/entities';
 import { TaskType } from '@/types/enums';
 
-export type AutomationType = 'close' | 'audit' | 'schedule';
-export type RegisteredAutomationName = 'monthly-close' | 'thegame-entities-period-audit' | 'akiles-weekly-schedule';
+export type AutomationType = 'close' | 'schedule';
+export type RegisteredAutomationName = 'monthly-close' | 'akiles-weekly-schedule';
 
 /** A small code-owned Run form, never a schema persisted on a Task. */
 export type AutomationInputDescriptor =
   | { kind: 'utc-period'; label: string; supportsMode: true }
-  | { kind: 'year-months'; label: string; supportsMode: false }
   | { kind: 'utc-week'; label: string; supportsMode: false };
 
 export interface AutomationDefinition {
@@ -40,21 +39,6 @@ export const AUTOMATION_REGISTRY: Record<RegisteredAutomationName, AutomationDef
           && task.context?.automation?.automationName === 'monthly-close'
         )
       )
-    ),
-  },
-  'thegame-entities-period-audit': {
-    automationType: 'audit',
-    automationName: 'thegame-entities-period-audit',
-    defaultTaskName: 'thegame-entities-period-audit',
-    input: {
-      kind: 'year-months',
-      label: 'Audit year and months',
-      supportsMode: false,
-    },
-    validateTask: (task) => (
-      task.type === TaskType.AUTOMATION
-      && task.context?.automation?.automationType === 'audit'
-      && task.context?.automation?.automationName === 'thegame-entities-period-audit'
     ),
   },
   'akiles-weekly-schedule': {

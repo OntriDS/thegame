@@ -10,13 +10,14 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(rootDir),
+      'server-only': path.resolve(rootDir, 'tests/server-only-vitest.ts'),
     },
   },
   test: {
     environment: 'node',
     include: [
-      'tests/integrity/link-registry-audit.test.ts',
-      'tests/integrity/kv-scan-pagination.test.ts',
+      '../pixelbrain/tests/thegame-integrity/link-registry-audit.test.ts',
+      '../pixelbrain/tests/thegame-integrity/kv-scan-pagination.test.ts',
       'tests/entity-test/task-entity-test-clean.ts',
       'tests/entity-test/task-entity-test-full.ts',
       'tests/entity-test/task-entity-test-full-done.ts',

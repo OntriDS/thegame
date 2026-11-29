@@ -870,7 +870,6 @@ export const WORKFLOW_TYPES = [
   'task-collection',
   'sale-settlement',
   'monthly-close',
-  'thegame-entities-period-audit',
   'akiles-weekly-schedule',
   'item-production',
   'item-acquisition',
@@ -878,7 +877,8 @@ export const WORKFLOW_TYPES = [
   'link-normalization',
 ] as const;
 
-export type WorkflowType = typeof WORKFLOW_TYPES[number];
+/** Includes one retired workflow discriminator for reading persisted audit history. */
+export type WorkflowType = typeof WORKFLOW_TYPES[number] | 'thegame-entities-period-audit';
 
 export enum CanonicalLinkType {
   ACCOUNT_CHARACTER = 'ACCOUNT_CHARACTER',

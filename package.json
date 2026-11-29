@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test:integrity": "vitest run --config vitest.config.mts ../pixelbrain/tests/thegame-integrity/kv-scan-pagination.test.ts ../pixelbrain/tests/thegame-integrity/link-registry-audit.test.ts",
     "email:dev": "email dev",
     "test:entity": "vitest run tests/entity-test/task-entity-test-clean.ts",
     "test:entity:full": "vitest run tests/entity-test/task-entity-test-full.ts",

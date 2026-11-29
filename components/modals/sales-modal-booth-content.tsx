@@ -63,7 +63,6 @@ import {
   ItemSaleLine,
   Business,
   Contract,
-  BoothSaleContextV1,
 } from "@/types/entities";
 import { v4 as uuid } from "uuid";
 import { createSiteOptionsWithCategories } from "@/lib/utils/site-options-utils";
@@ -112,50 +111,21 @@ export interface BoothSalesViewProps {
   exchangeRate?: number;
 }
 
-function getBoothContext(sale?: Sale | null): BoothSaleContextV1 & { boothCost?: number } {
-  return sale?.context?.boothSaleContext || { boothCost: 0 };
-}
-
-function getSaleAmount(value: unknown): number {
-  if (value && typeof value === "object" && "minorUnits" in value) {
-    return extractMoneyValue(value as any);
-  }
-  const amount = Number(value);
-  return Number.isFinite(amount) ? amount : 0;
-}
-
 function getInitialBoothCostCRC(sale: Sale | null | undefined, exchangeRate: number): number {
   const canonicalCost = sale?.context?.boothCost;
-  if (canonicalCost !== undefined) return extractMoneyValue(canonicalCost) * exchangeRate;
-
-  const legacyContext = sale?.context as (Sale['context'] & { boothFee?: unknown }) | undefined;
-  return getSaleAmount(legacyContext?.boothFee ?? getBoothContext(sale).boothCost);
+  return canonicalCost === undefined ? 0 : extractMoneyValue(canonicalCost) * exchangeRate;
 }
 
 function getInitialPaymentInput(
   sale: Sale | null | undefined,
   method: PaymentMethod,
   exchangeRate: number,
-  legacyValue: unknown,
 ): number {
   const canonicalPayment = sale?.payments?.find((payment) => payment.method === method);
-  if (canonicalPayment) {
-    const amountUSD = extractMoneyValue(canonicalPayment.amount);
-    return method === PaymentMethod.FIAT_USD ? amountUSD : amountUSD * exchangeRate;
-  }
-  const legacyAmount = getSaleAmount(legacyValue);
-  const legacyCurrency =
-    legacyValue && typeof legacyValue === "object" && "currency" in legacyValue
-      ? String((legacyValue as { currency?: unknown }).currency || "")
-      : "";
-  return method !== PaymentMethod.FIAT_USD && legacyCurrency === "USD"
-    ? legacyAmount * exchangeRate
-    : legacyAmount;
-}
+  if (!canonicalPayment) return 0;
 
-function getLegacyPaymentBreakdown(sale: Sale | null | undefined): Record<string, unknown> | undefined {
-  return (sale?.context as (Sale['context'] & { paymentBreakdown?: Record<string, unknown> }) | undefined)
-    ?.paymentBreakdown;
+  const amountUSD = extractMoneyValue(canonicalPayment.amount);
+  return method === PaymentMethod.FIAT_USD ? amountUSD : amountUSD * exchangeRate;
 }
 
 /** Parent DialogFooter calls this so booth saves use fullSale (metadata, payments, partner context). */
@@ -268,7 +238,6 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
       characterId ? Object.entries(businessCharacterIds).find(([, id]) => id === characterId)?.[0] : undefined;
     // State for Single Contract (Global for this sale)
     const [selectedContractId, setSelectedContractId] = useState<string>(() => {
-      const boothContext = getBoothContext(sale);
       return (
       sale?.context?.contractId ||
         ""
@@ -277,26 +246,14 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
 
     // State for Founder Character (Us)
     const [selectedFounderCharacterId, setSelectedFounderCharacterId] =
-      useState<string>(() => {
-        const boothContext = getBoothContext(sale);
-        if (boothContext.principalBusinessId) {
-            // Wait, we need the initial value. If we don't have businessCharacterIds resolved yet,
-            // this might be empty initially. We will rely on the useEffect below to set it.
-        }
-        return "";
-      });
+      useState<string>("");
 
     // State for Partner (Them)
     const [selectedPartnerId, setSelectedPartnerId] = useState<string>(() => {
-      const boothContext = getBoothContext(sale);
       if (sale?.partnerId) return sale.partnerId;
       // Extract from lines if present
       const partnerLine = sale?.lines?.find(l => l.settlement?.partnerId);
       if (partnerLine?.settlement?.partnerId) return partnerLine.settlement.partnerId;
-      // 1. Try modern metadata first
-      if (boothContext.counterpartyBusinessId) {
-        // Will be resolved by useEffect if it's a business ID
-      }
       return "";
     }); // Partner identity is now directly Character-linked.
 
@@ -386,7 +343,6 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         sale,
         PaymentMethod.BTC,
         exchangeRate || 500,
-        getLegacyPaymentBreakdown(sale)?.bitcoin,
       ),
     );
     const [paymentCard, setPaymentCard] = useState<number>(
@@ -394,7 +350,6 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         sale,
         PaymentMethod.CARD,
         exchangeRate || 500,
-        getLegacyPaymentBreakdown(sale)?.card,
       ),
     );
     const [paymentCashCRC, setPaymentCashCRC] = useState<number>(
@@ -402,7 +357,6 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         sale,
         PaymentMethod.FIAT_CRC,
         exchangeRate || 500,
-        getLegacyPaymentBreakdown(sale)?.cashCRC,
       ),
     );
     const [paymentCashUSD, setPaymentCashUSD] = useState<number>(
@@ -410,7 +364,6 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         sale,
         PaymentMethod.FIAT_USD,
         exchangeRate || 500,
-        getLegacyPaymentBreakdown(sale)?.cashUSD,
       ),
     );
 
@@ -880,9 +833,8 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
           amount: toMoney(payment.amount, "USD"),
         }));
 
-      // Do not carry the legacy payment containers forward when editing an
-      // older Booth sale. They remain readable by compatibility code, but new
-      // persistence has one authority: Sale.payments.
+      // Strip retired payment and context fields when rebuilding the Sale.
+      // Canonical values come from Sale.payments and Sale.context.boothCost.
       const {
         boothCost: _existingBoothCost,
         paymentBreakdown: _legacyPaymentBreakdown,

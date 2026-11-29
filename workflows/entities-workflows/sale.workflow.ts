@@ -282,16 +282,7 @@ export async function onSaleUpsert(sale: Sale, previousSale?: Sale): Promise<voi
 
     const linesChanged = hasLinesChanged(sale, previousSale);
     const boothCostForComparison = (candidate: Sale): number => {
-      const legacyContext = candidate.context as (Sale['context'] & {
-        boothFee?: unknown;
-        boothSaleContext?: Sale['context']['boothSaleContext'] & { boothCost?: number };
-      }) | undefined;
-      // New records are canonical USD. Legacy values are only read for migration compatibility.
-      return candidate.context?.boothCost !== undefined
-        ? extractMoneyValue(candidate.context.boothCost)
-        : legacyContext?.boothFee !== undefined
-          ? extractMoneyValue(legacyContext.boothFee as any)
-          : Number(legacyContext?.boothSaleContext?.boothCost || 0);
+      return extractMoneyValue(candidate.context?.boothCost);
     };
     // Check if relevant financial drivers changed (Revenue, Fee, Counterparty, identity, period, etc)
     const hasFinancialDriversChanged =

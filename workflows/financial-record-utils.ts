@@ -24,7 +24,7 @@ import { getFinancialTypeForStation, getSalesChannelFromSaleType, normalizeStati
 import { SalesStation } from '@/lib/storage/taxonomy';
 import type { Station } from '@/types/type-aliases';
 
-import { BITCOIN_SATOSHIS_PER_BTC, DEFAULT_CURRENCY_EXCHANGE_RATES } from '@/lib/constants/financial-constants';
+import { BITCOIN_SATOSHIS_PER_BTC } from '@/lib/constants/financial-constants';
 import { buildFinrecTitleFromSaleParts, resolveCanonicalSaleTimelineDate } from '@/lib/utils/sale-auto-name-utils';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
@@ -420,20 +420,7 @@ export interface BoothFinancialSplit {
  * NEW: Calculate components for Performance Ledger split (Option C)
  */
 export async function calculateBoothFinancials(sale: Sale): Promise<BoothFinancialSplit> {
-  const rates = await getFinancialConversionRates();
-  const rate = rates?.colonesToUsd ?? DEFAULT_CURRENCY_EXCHANGE_RATES.colonesToUsd;
-  const legacyContext = sale.context as (Sale['context'] & {
-    boothFee?: Money;
-    boothSaleContext?: Sale['context']['boothSaleContext'] & {
-      boothCost?: number;
-      contractId?: EntityId | null;
-    };
-  }) | undefined;
-  const boothCostUSD = sale.context?.boothCost !== undefined
-    ? extractMoneyValue(sale.context.boothCost)
-    : legacyContext?.boothFee !== undefined
-      ? extractMoneyValue(legacyContext.boothFee) / rate
-      : Number(legacyContext?.boothSaleContext?.boothCost || 0) / rate;
+  const boothCostUSD = extractMoneyValue(sale.context?.boothCost);
 
 
   const dateToUse = coerceSaleFinrecDate(sale, getUTCNow());
@@ -444,7 +431,7 @@ export async function calculateBoothFinancials(sale: Sale): Promise<BoothFinanci
   let shareOfExpenses_Me = 1.0;
 
   // Fetch Contract Clauses
-  const contractId = sale.context?.contractId ?? legacyContext?.boothSaleContext?.contractId;
+  const contractId = sale.context?.contractId;
   if (contractId) {
     const contract = await getContractById(contractId);
     if (contract && contract.status === ContractStatus.ACTIVE && Array.isArray(contract.clauses)) {

@@ -2,8 +2,6 @@ import { randomUUID } from 'crypto';
 import type {
   WorkflowExecutionV1,
   MonthlyCloseProgressV1,
-  PeriodAuditProgressV1,
-  TheGamePeriodAuditPacketV1,
   AkilesWeeklySchedulePacketV1,
   AkilesWeeklyScheduleCollectionProgressV1,
   AkilesWeeklyScheduleApplyProgressV1,
@@ -25,7 +23,6 @@ import {
 } from '@/data-store/workflow-store';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { getRegisteredAutomationForTask } from './automation-registry';
-import { collectTheGamePeriodAudit, validateTheGamePeriodAuditInput } from './thegame-period-audit';
 import {
   applyAkilesWeeklySchedule,
   collectAkilesWeeklySchedule,
@@ -33,8 +30,6 @@ import {
 
 export type AutomationRunMode = 'dry-run' | 'execute' | 'read-only';
 type MonthlyCloseRunMode = Exclude<AutomationRunMode, 'read-only'>;
-type PeriodAuditProgress = PeriodAuditProgressV1;
-type PeriodAuditPacket = TheGamePeriodAuditPacketV1;
 
 export interface RunAutomationInput {
   taskId: string;
@@ -51,7 +46,7 @@ export interface RunAutomationInput {
 
 export interface AutomationRunResult {
   automationTaskId: string;
-  automationType: 'close' | 'audit' | 'schedule';
+  automationType: 'close' | 'schedule';
   automationName: string;
   runId: string;
   mode: AutomationRunMode;
@@ -62,7 +57,6 @@ export interface AutomationRunResult {
     salesEligible?: number;
     tasksCollected?: number;
     salesCollected?: number;
-    packet?: PeriodAuditPacket;
     schedulePacket?: AkilesWeeklySchedulePacketV1;
     scheduleReceipt?: WeeklyScheduleApplyReceiptV1;
     errorCode?: string;
@@ -70,7 +64,7 @@ export interface AutomationRunResult {
   report: {
     actionId?: string;
     agentSlug?: 'admin' | 'analyst';
-    capability?: 'create-monthly-close-report' | 'create-thegame-period-audit-report';
+    capability?: 'create-monthly-close-report';
     status: 'not-configured' | 'pending' | 'running' | 'completed' | 'failed-retryable' | 'failed-terminal';
     resultRef?: string;
     errorCode?: string;
@@ -263,7 +257,7 @@ async function toResult(taskId: string, execution: WorkflowExecutionV1, mode: Mo
       salesCollected: progress?.salesCollected,
       errorCode: execution.lastErrorCode,
     },
-    report: reportAction
+    report: reportAction?.capability === 'create-monthly-close-report'
       ? {
           actionId: reportAction.actionId,
           agentSlug: reportAction.agentSlug,
@@ -311,139 +305,6 @@ function weeklyScheduleInput(input: RunAutomationInput): WeeklyScheduleRunInput 
     throw new Error('WEEKLY_SCHEDULE_DATE_INVALID');
   }
   return { operation: 'collect', selectedDate };
-}
-
-function auditExecutionId(taskId: string, year: number, months: number[], requestId?: string): string {
-  return `automation:${taskId}:thegame-entities-period-audit:${year}:${months.join('-')}:${requestId || randomUUID()}`;
-}
-
-function baseAuditExecution(taskId: string, year: number, months: number[], requestId?: string): WorkflowExecutionV1 {
-  const now = getUTCNow().toISOString();
-  return {
-    workflowId: auditExecutionId(taskId, year, months, requestId),
-    workflowType: 'thegame-entities-period-audit',
-    rootCommandId: `automation-run:${taskId}:thegame-entities-period-audit:${year}:${months.join('-')}:${requestId || 'new'}`,
-    state: WorkflowStatus.PENDING,
-    revision: 0,
-    currentStep: 'pending',
-    input: { workflowType: 'thegame-entities-period-audit', year, months },
-    completedSteps: [],
-    stepOutcomes: {},
-    attempts: 0,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-async function ensurePeriodAuditReportAction(taskId: string, execution: WorkflowExecutionV1) {
-  const progress = execution.progress as PeriodAuditProgress | undefined;
-  if (!progress || execution.state !== WorkflowStatus.COMPLETED) return null;
-  const actionId = `automation:${execution.workflowId}:analyst:create-thegame-period-audit-report`;
-  const { workflowType: _workflowType, completedAt: _completedAt, ...packet } = progress;
-  const created = await createOrGetAutomationAgentAction({
-    actionId,
-    runId: execution.workflowId,
-    automationTaskId: taskId,
-    agentSlug: 'analyst',
-    capability: 'create-thegame-period-audit-report',
-    mode: 'read-only',
-    reportInput: packet,
-    status: 'pending',
-    createdAt: getUTCNow().toISOString(),
-    updatedAt: getUTCNow().toISOString(),
-  });
-  return created.action;
-}
-
-async function toPeriodAuditResult(taskId: string, execution: WorkflowExecutionV1): Promise<AutomationRunResult> {
-  const progress = execution.progress as PeriodAuditProgress | undefined;
-  const reportAction = await getAutomationAgentAction(`automation:${execution.workflowId}:analyst:create-thegame-period-audit-report`);
-  const coreStatus: AutomationRunResult['core']['status'] = execution.state === WorkflowStatus.COMPLETED
-    ? 'completed'
-    : execution.state === WorkflowStatus.FAILED_RETRYABLE
-      ? 'failed-retryable'
-      : execution.state === WorkflowStatus.FAILED_TERMINAL
-        ? 'failed-terminal'
-        : 'running';
-  const status: AutomationRunResult['status'] = execution.state !== WorkflowStatus.COMPLETED
-    ? coreStatus
-    : !reportAction || reportAction.status === 'completed'
-      ? 'completed'
-      : reportAction.status === 'failed-retryable'
-        ? 'failed-retryable'
-        : reportAction.status === 'failed-terminal'
-          ? 'failed-terminal'
-          : 'finishing';
-  const { workflowType: _workflowType, completedAt: _completedAt, ...packet } = progress || {} as PeriodAuditProgress;
-  return {
-    automationTaskId: taskId,
-    automationType: 'audit',
-    automationName: 'thegame-entities-period-audit',
-    runId: execution.workflowId,
-    mode: 'read-only',
-    status,
-    core: {
-      status: coreStatus,
-      ...(progress ? { packet: packet as PeriodAuditPacket } : {}),
-      errorCode: execution.lastErrorCode,
-    },
-    report: reportAction
-      ? {
-          actionId: reportAction.actionId,
-          agentSlug: reportAction.agentSlug,
-          capability: reportAction.capability,
-          status: reportAction.status,
-          resultRef: reportAction.resultRef,
-          errorCode: reportAction.errorCode,
-        }
-      : { status: 'not-configured' },
-  };
-}
-
-async function runPeriodAuditAutomation(taskId: string, input: unknown, requestId?: string): Promise<AutomationRunResult> {
-  const auditInput = validateTheGamePeriodAuditInput(input);
-  const initial = baseAuditExecution(taskId, auditInput.year, auditInput.months, requestId);
-  const created = await createOrGetWorkflowExecution(initial);
-  await indexAutomationWorkflowExecution(taskId, created.execution.workflowId);
-  if (!created.created) {
-    if (created.execution.state === WorkflowStatus.COMPLETED) await ensurePeriodAuditReportAction(taskId, created.execution);
-    return toPeriodAuditResult(taskId, created.execution);
-  }
-  try {
-    const packet = await collectTheGamePeriodAudit(auditInput);
-    const completed: WorkflowExecutionV1 = {
-      ...created.execution,
-      state: WorkflowStatus.COMPLETED,
-      currentStep: 'core-completed',
-      progress: {
-        ...packet,
-        workflowType: 'thegame-entities-period-audit',
-        completedAt: getUTCNow().toISOString(),
-      },
-      completedSteps: ['thegame-period-audit-core'],
-      stepOutcomes: {
-        'thegame-period-audit-core': {
-          step: 'thegame-period-audit-core',
-          state: 'completed',
-          completedAt: getUTCNow().toISOString(),
-        },
-      },
-      updatedAt: getUTCNow().toISOString(),
-    };
-    await saveWorkflowExecution(completed);
-    await ensurePeriodAuditReportAction(taskId, completed);
-    return toPeriodAuditResult(taskId, completed);
-  } catch (error) {
-    const failed: WorkflowExecutionV1 = {
-      ...created.execution,
-      state: WorkflowStatus.FAILED_RETRYABLE,
-      currentStep: 'core-failed',
-      lastErrorCode: error instanceof Error ? error.message : 'PERIOD_AUDIT_FAILED',
-      updatedAt: getUTCNow().toISOString(),
-    };
-    await saveWorkflowExecution(failed);
-    return toPeriodAuditResult(taskId, failed);
-  }
 }
 
 function weeklyScheduleExecutionId(taskId: string, input: WeeklyScheduleRunInput, requestId?: string): string {
@@ -604,16 +465,13 @@ export async function runAutomation(input: RunAutomationInput): Promise<Automati
 
   const registration = getRegisteredAutomationForTask(task);
   if (!registration || !registration.validateTask(task)) throw new Error('AUTOMATION_TYPE_NOT_REGISTERED');
-  const auditInput = registration.automationName === 'thegame-entities-period-audit'
-    ? validateTheGamePeriodAuditInput(input.input)
-    : null;
   const monthlyInput = registration.automationName === 'monthly-close'
     ? monthlyCloseInput(input)
     : null;
   const scheduleInput = registration.automationName === 'akiles-weekly-schedule'
     ? weeklyScheduleInput(input)
     : null;
-  if (!auditInput && !monthlyInput && !scheduleInput) throw new Error('AUTOMATION_RUNNER_NOT_REGISTERED');
+  if (!monthlyInput && !scheduleInput) throw new Error('AUTOMATION_RUNNER_NOT_REGISTERED');
 
   // The Run command is the activation boundary. Automation Tasks may be
   // created, paused, or left in a previous terminal state; the process that
@@ -633,9 +491,6 @@ export async function runAutomation(input: RunAutomationInput): Promise<Automati
     });
   }
 
-  if (registration.automationName === 'thegame-entities-period-audit') {
-    return runPeriodAuditAutomation(input.taskId, auditInput!, input.requestId);
-  }
   if (registration.automationName === 'akiles-weekly-schedule') {
     return runAkilesWeeklyScheduleAutomation(input.taskId, task, scheduleInput!, input.requestId);
   }
