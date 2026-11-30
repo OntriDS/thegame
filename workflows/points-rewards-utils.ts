@@ -130,7 +130,7 @@ export async function resolveToPlayerIdMaybeCharacter(candidateId?: string | nul
  * @param playerId - ID of the player to award points to
  * @param points - Points to award (XP, RP, FP, HP)
  * @param sourceId - ID of the entity that triggered the award
- * @param sourceType - Type of entity (task, financial, sale)
+ * @param sourceType - Type of entity that can award points (task, sale, item)
  */
 export async function awardPointsToPlayer(
   playerId: string,
@@ -142,6 +142,9 @@ export async function awardPointsToPlayer(
   try {
     const normalizedSourceType = String(sourceType).toLowerCase();
     if (!points) return;
+    if (normalizedSourceType === 'financial') {
+      throw new Error('FinancialRecords cannot be a points source.');
+    }
 
     const resolvedPlayerId = await resolveToPlayerIdMaybeCharacter(playerId);
     if (!resolvedPlayerId) return;
@@ -183,10 +186,6 @@ export async function awardPointsToPlayer(
       case 'task':
         linkType = LinkType.TASK_PLAYER;
         sourceEntityType = EntityType.TASK;
-        break;
-      case 'financial':
-        linkType = LinkType.FINREC_PLAYER;
-        sourceEntityType = EntityType.FINANCIAL;
         break;
       case 'sale':
         linkType = LinkType.SALE_PLAYER;
@@ -384,6 +383,9 @@ export async function rewardPointsToPlayer(
   try {
     const normalizedSourceType = String(sourceEntityType).toLowerCase();
     if (!points) return;
+    if (normalizedSourceType === 'financial') {
+      throw new Error('FinancialRecords cannot be a points source.');
+    }
 
     const resolvedPlayerId = await resolveToPlayerIdMaybeCharacter(characterId);
     if (!resolvedPlayerId) return;
@@ -419,7 +421,6 @@ export async function rewardPointsToPlayer(
 
     switch (normalizedSourceType) {
       case 'task': linkType = LinkType.TASK_PLAYER; resolvedSourceEntityType = EntityType.TASK; break;
-      case 'financial': linkType = LinkType.FINREC_PLAYER; resolvedSourceEntityType = EntityType.FINANCIAL; break;
       case 'sale': linkType = LinkType.SALE_PLAYER; resolvedSourceEntityType = EntityType.SALE; break;
       case 'item': linkType = LinkType.ITEM_PLAYER; resolvedSourceEntityType = EntityType.ITEM; break;
       default: linkType = LinkType.TASK_PLAYER; resolvedSourceEntityType = EntityType.TASK; break;

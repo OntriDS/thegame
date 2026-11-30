@@ -58,7 +58,7 @@ export async function getJungleCoinBalance(entityId: string): Promise<number> {
   try {
     console.log(`[getJungleCoinBalance] Calculating J$ balance for entity: ${entityId}`);
 
-    // 1. Get all financial records linked to this entity via FINREC_CHARACTER or FINREC_PLAYER or PLAYER_FINREC
+    // 1. Get financial records attributed to this Character through canonical FINREC_CHARACTER links.
     // We check multiple link types to be robust, though strictly it should be FINREC_CHARACTER for characters
     const links = await getLinksFor({ type: EntityType.CHARACTER, id: entityId }); // Try character first
 
@@ -67,26 +67,19 @@ export async function getJungleCoinBalance(entityId: string): Promise<number> {
     // If it's a Player, we might need to query explicitly if using different ID.
     // However, the caller usually knows the ID.
 
-    const relevantLinkTypes = [
-      LinkType.FINREC_CHARACTER, // Standard for Characters
-      LinkType.PLAYER_FINREC,    // Standard for Player (Reverse link direction in some legacy logic, check both)
-      LinkType.FINREC_PLAYER     // Potential consistency fix
-    ];
+    const relevantLinkTypes = [LinkType.FINREC_CHARACTER];
 
     const financialLinks = links.filter(l => relevantLinkTypes.includes(l.linkType));
 
     if (financialLinks.length === 0) {
       // Logic for Player: Player ID might be different or links might be on the other side?
-      // For Player, we often check 'PLAYER_FINREC' where Source=Player, Target=FinRec
-      // The getLinksFor({id: entityId}) handles bidirectional, so if Source=Player, it returns it.
       console.log(`[getJungleCoinBalance] No linked financial records found for ${entityId}`);
       return 0;
     }
 
     // 2. Map to Financial Record IDs
     // Be careful with direction:
-    // FINREC_CHARACTER: Source=FinRec, Target=Character. We want Source.
-    // PLAYER_FINREC: Source=Player, Target=FinRec. We want Target.
+    // FINREC_CHARACTER: Source=FinancialRecord, Target=Character. We want Source.
     const finRecIds = financialLinks.map(l => {
       if (l.target.type === EntityType.FINANCIAL) return l.target.id;
       if (l.source.type === EntityType.FINANCIAL) return l.source.id;
@@ -953,10 +946,10 @@ export async function createFinancialRecordFromPointsExchange(
     const createdFinrec = await upsertFinancial(newFinrec);
 
     const link = makeLink(
-      LinkType.PLAYER_FINREC,
-      { type: EntityType.PLAYER, id: playerId },
+      LinkType.FINREC_PLAYER,
       { type: EntityType.FINANCIAL, id: createdFinrec.id },
-      'cash-out'
+      { type: EntityType.PLAYER, id: playerId },
+      'ledger-entry'
     );
 
     await createLink(link);
@@ -1079,18 +1072,18 @@ export async function createFinancialRecordFromJ$CashOut(
     console.log(`[createFinancialRecordFromJ$CashOut] ✅ Financial records created: Personal=${personalFinrec.id}, Company=${companyFinrec.id}`);
 
     const pLink = makeLink(
-      LinkType.PLAYER_FINREC,
-      { type: EntityType.PLAYER, id: playerId },
+      LinkType.FINREC_PLAYER,
       { type: EntityType.FINANCIAL, id: personalFinrec.id },
-      'cash-out'
+      { type: EntityType.PLAYER, id: playerId },
+      'ledger-entry'
     );
     await createLink(pLink);
 
     const cLink = makeLink(
-      LinkType.PLAYER_FINREC,
-      { type: EntityType.PLAYER, id: playerId },
+      LinkType.FINREC_PLAYER,
       { type: EntityType.FINANCIAL, id: companyFinrec.id },
-      'cash-out'
+      { type: EntityType.PLAYER, id: playerId },
+      'cash-out-counterparty'
     );
     await createLink(cLink);
 

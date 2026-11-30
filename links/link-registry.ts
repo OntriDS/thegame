@@ -6,10 +6,44 @@ import 'server-only';
 import { LinkType, EntityType } from '@/types/enums';
 import type { Link } from '@/types/entities';
 import { kvGet, kvSet, kvDel, kvSAdd, kvSRem, kvSMembers, kvScan, kvMGet } from '@/lib/utils/kv';
-import { buildLinkKey, buildLinksGlobalIndexKey, buildLinksIndexKey } from '@/data-store/keys';
+import { buildDataKey, buildLinkKey, buildLinksGlobalIndexKey, buildLinksIndexKey } from '@/data-store/keys';
 import { validateLink } from './link-validation';
 
 const LINK_MGET_CHUNK = 500;
+
+async function canonicalizePlayerFinancialLink(link: Link): Promise<Link> {
+  if (link.linkType !== LinkType.PLAYER_FINREC) return link;
+
+  if (
+    link.source?.type !== EntityType.PLAYER ||
+    link.target?.type !== EntityType.FINANCIAL ||
+    link.relationship !== 'cash-out'
+  ) {
+    throw new Error('Legacy PLAYER_FINREC input must be Player → FinancialRecord with relationship cash-out.');
+  }
+
+  const financialRecord = await kvGet<{ type?: string }>(buildDataKey(EntityType.FINANCIAL, link.target.id));
+  if (!financialRecord) {
+    throw new Error(`Cannot normalize PLAYER_FINREC: FinancialRecord ${link.target.id} does not exist.`);
+  }
+
+  const relationship = financialRecord.type === 'personal'
+    ? 'ledger-entry'
+    : financialRecord.type === 'company'
+      ? 'cash-out-counterparty'
+      : null;
+  if (!relationship) {
+    throw new Error(`Cannot normalize PLAYER_FINREC for unsupported FinancialRecord type: ${String(financialRecord.type)}.`);
+  }
+
+  return {
+    ...link,
+    linkType: LinkType.FINREC_PLAYER,
+    source: link.target,
+    target: link.source,
+    relationship,
+  };
+}
 
 function chunkKeys(keys: string[], size: number): string[][] {
   const out: string[][] = [];
@@ -42,6 +76,19 @@ async function mgetLinksByKeys(linkKeys: string[]): Promise<Link[]> {
 }
 
 export async function createLink(link: Link, options?: { skipValidation?: boolean }): Promise<boolean> {
+  link = await canonicalizePlayerFinancialLink(link);
+
+  if (
+    link.linkType === LinkType.FINREC_PLAYER &&
+    (
+      link.source?.type !== EntityType.FINANCIAL ||
+      link.target?.type !== EntityType.PLAYER ||
+      !['ledger-entry', 'cash-out-counterparty'].includes(link.relationship || '')
+    )
+  ) {
+    throw new Error('FINREC_PLAYER requires FinancialRecord → Player with relationship ledger-entry or cash-out-counterparty.');
+  }
+
   if (!options?.skipValidation) {
     const validation = await validateLink(link.linkType, link.source, link.target, link.relationship);
     if (!validation.isValid) {

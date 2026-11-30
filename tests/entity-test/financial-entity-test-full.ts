@@ -22,8 +22,8 @@ describe('entity-test: full FinancialRecord', () => {
   });
 
   it('persists every active FinancialRecord field in the canonical shape', async () => {
-    const owner = (await getAllCharacters()).find(character => Boolean(character.playerId));
-    if (!owner) throw new Error('Cannot run full FinancialRecord test: no Player-owned Character exists.');
+    const relatedCharacter = (await getAllCharacters())[0];
+    if (!relatedCharacter) throw new Error('Cannot run full FinancialRecord test: no Character exists.');
 
     const now = getUTCNow();
     const doneAt = new Date(now.getTime() - 60_000);
@@ -67,7 +67,7 @@ describe('entity-test: full FinancialRecord', () => {
       __financialRelations: {
         siteId: 'hq',
         targetSiteId: 'world',
-        characterId: owner.id,
+        characterId: relatedCharacter.id,
         characterRelationship: 'beneficiary',
       },
     } as any, { forceSave: true });

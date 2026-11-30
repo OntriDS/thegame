@@ -25,7 +25,7 @@ import {
   CalendarIcon,
   Pencil,
 } from 'lucide-react';
-import { CustomerCounterpartyRole, FinancialRecord, Item, Site } from '@/types/entities';
+import { CustomerCounterpartyRole, FinancialRecord, FinancialRecordCommandInputV1, Item, Site } from '@/types/entities';
 import {
   BUSINESS_STRUCTURE,
   FinancialStatus
@@ -69,7 +69,7 @@ interface FinancialsModalProps {
   month: number;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onSave: (record: FinancialRecord, force?: boolean) => Promise<void>;
+  onSave: (record: FinancialRecordCommandInputV1, force?: boolean) => Promise<void>;
   onDelete?: () => void;
 }
 
@@ -585,7 +585,7 @@ export default function FinancialsModal({ record, year, month, open, onOpenChang
         // modal only submits the explicit relation command when editing.
         characterRelationship: formData.isNewCustomer ? null : formData.customerCharacterRole,
       },
-    } as FinancialRecord;
+    } satisfies FinancialRecordCommandInputV1;
 
     // Save user preferences
     setPreference('finrec-modal-last-station', recordData.station as any);

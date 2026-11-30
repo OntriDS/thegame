@@ -16,8 +16,13 @@ export const dynamic = 'force-dynamic';
  */
 async function getPlayerJ$Balance(playerId: string): Promise<number> {
   const links = await getLinksFor({ type: EntityType.PLAYER, id: playerId });
-  const finrecLinks = links.filter(link => link.linkType === LinkType.PLAYER_FINREC);
-  const finrecIds = finrecLinks.map(link => link.target.id);
+  const finrecLinks = links.filter(link =>
+    link.linkType === LinkType.FINREC_PLAYER &&
+    link.source.type === EntityType.FINANCIAL &&
+    link.target.type === EntityType.PLAYER &&
+    link.target.id === playerId
+  );
+  const finrecIds = finrecLinks.map(link => link.source.id);
   
   if (finrecIds.length === 0) {
     return 0;

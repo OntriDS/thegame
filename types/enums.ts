@@ -642,7 +642,7 @@ export enum LinkType {
   FINREC_TASK = 'FINREC_TASK',    // Financial Record tracks Task
   FINREC_ITEM = 'FINREC_ITEM',    // Financial Record bought Item
   FINREC_SALE = 'FINREC_SALE',    // Financial Record linked to Sale
-  FINREC_PLAYER = 'FINREC_PLAYER',  // Financial → Player (legacy / generic points link type; finrec workflow does not award points)
+  FINREC_PLAYER = 'FINREC_PLAYER',  // FinancialRecord → Player for Player J$ ledger attribution
   FINREC_CHARACTER = 'FINREC_CHARACTER', // Financial Record assigned to Character (customer, team member, etc.)
   FINREC_BUSINESS = 'FINREC_BUSINESS', // Financial Record assigned to Business
   FINREC_SITE = 'FINREC_SITE',      // Financial Record is related to a Site
@@ -667,7 +667,7 @@ export enum LinkType {
 
   // PLAYER relationships
   PLAYER_TASK = 'PLAYER_TASK', // Player has Tasks Points (reverse)
-  PLAYER_FINREC = 'PLAYER_FINREC', // Player its tied to this Financial Record (reverse)
+  PLAYER_FINREC = 'PLAYER_FINREC', // Legacy reverse input; createLink canonicalizes to FINREC_PLAYER
   PLAYER_ITEM = 'PLAYER_ITEM', // Player owns/possesses this Item (reverse)
   PLAYER_CHARACTER = 'PLAYER_CHARACTER', // Legacy reverse alias; canonical direction is CHARACTER_PLAYER
 
@@ -911,6 +911,7 @@ export enum CanonicalLinkType {
   FINREC_ITEM = 'FINREC_ITEM',
   FINREC_TASK = 'FINREC_TASK',
   FINREC_SALE = 'FINREC_SALE',
+  FINREC_PLAYER = 'FINREC_PLAYER',
 
   CHARACTER_SITE = 'CHARACTER_SITE',
   CHARACTER_BUSINESS = 'CHARACTER_BUSINESS',

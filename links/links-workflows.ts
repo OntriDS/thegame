@@ -3,7 +3,7 @@
 // Universal entry point for creating links from entities (property inspection)
 
 import { EntityType, LinkType, LogEventType, TaskStatus, SaleType } from '@/types/enums';
-import type { Task, Item, Sale, FinancialRecord, Character, Player, Site, Link } from '@/types/entities';
+import type { Task, Item, Sale, FinancialRecordRuntime, Character, Player, Site, Link } from '@/types/entities';
 
 import { createLink, removeLink, getLinksFor } from './link-registry';
 import { getItemsBySourceTaskId, getItemsBySourceRecordId, getItemById } from '@/data-store/repositories/item.repo';
@@ -44,7 +44,7 @@ export async function processLinkEntity(entity: any, entityType: EntityType): Pr
       await processSaleEffects(entity as Sale);
       break;
     case EntityType.FINANCIAL:
-      await processFinancialEffects(entity as FinancialRecord);
+      await processFinancialEffects(entity as FinancialRecordRuntime);
       break;
     case EntityType.CHARACTER:
       await processCharacterEffects(entity as Character);
@@ -467,10 +467,10 @@ export async function processSaleEffects(sale: Sale): Promise<void> {
   await Promise.all(promises);
 }
 
-export async function processFinancialEffects(fin: FinancialRecord): Promise<void> {
+export async function processFinancialEffects(fin: FinancialRecordRuntime): Promise<void> {
   const financialCounterpartyId = getFinancialCounterpartyId(fin);
-  const relations = (fin as any).__financialRelations || {};
-  const relationsProvided = Boolean((fin as any).__financialRelationsProvided);
+  const relations = fin.__financialRelations || {};
+  const relationsProvided = Boolean(fin.__financialRelationsProvided);
   // Get existing links for cleanup
   const existingLinks = await getLinksFor({ type: EntityType.FINANCIAL, id: fin.id });
 
@@ -552,7 +552,7 @@ export async function processFinancialEffects(fin: FinancialRecord): Promise<voi
   }
 
   // TASK_FINREC self-heal: ensure the task↔financial link exists whenever the
-  // financial carries a sourceTaskId ambassador. Happy path creates this link
+  // financial command supplies a sourceTaskId relation. Happy path creates this link
   // inside `createFinancialRecordFromTask`, but financials that were upserted
   // outside that flow (imports, manual repairs, retries where createLink failed
   // after upsertFinancial succeeded) can end up synced-but-unlinked. Running
@@ -575,7 +575,7 @@ export async function processFinancialEffects(fin: FinancialRecord): Promise<voi
 
   await Promise.all(promises);
 
-  // FINREC_PLAYER: only created by shared points helpers if something awards with sourceType `financial` — `onFinancialUpsert` does not award points.
+  // FinancialRecord → Player links are created only by J$ ledger workflows; financial records do not award points.
 }
 
 export async function processCharacterEffects(character: Character): Promise<void> {

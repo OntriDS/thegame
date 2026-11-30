@@ -30,6 +30,7 @@ const CANONICAL_RELATIONSHIPS: Partial<Record<CanonicalLinkType, readonly string
   [CanonicalLinkType.SALE_CHARACTER]: ['customer', 'owner', 'partner'],
   [CanonicalLinkType.FINREC_SITE]: ['source-site', 'target-site'],
   [CanonicalLinkType.FINREC_ITEM]: ['item-bought'],
+  [CanonicalLinkType.FINREC_PLAYER]: ['ledger-entry', 'cash-out-counterparty'],
   [CanonicalLinkType.SALE_SITE]: ['sold-at'],
   [CanonicalLinkType.SITE_SETTLEMENT]: ['located-in'],
   [CanonicalLinkType.FINREC_CHARACTER]: ['customer', 'beneficiary'],

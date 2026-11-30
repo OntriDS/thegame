@@ -258,7 +258,12 @@ async function runPlayerAudit(): Promise<PlayerAuditResult> {
       link.target.type === EntityType.PLAYER &&
       link.target.id === id
     );
-    const finrecLinks = links.filter((link) => link.linkType === LinkType.PLAYER_FINREC);
+    const finrecLinks = links.filter((link) =>
+      link.linkType === LinkType.FINREC_PLAYER &&
+      link.source.type === EntityType.FINANCIAL &&
+      link.target.type === EntityType.PLAYER &&
+      link.target.id === id
+    );
     playerFinrecRecordCount += finrecLinks.length;
 
     const characterId = typeof player.characterId === 'string' ? player.characterId.trim() : '';
@@ -310,7 +315,7 @@ async function runPlayerAudit(): Promise<PlayerAuditResult> {
     }
 
     for (const link of finrecLinks) {
-      const finRecId = link.target.id;
+      const finRecId = link.source.id;
       const finRec = await getFinancialById(finRecId);
       if (!finRec) {
         missingTargetCount += 1;
@@ -319,7 +324,7 @@ async function runPlayerAudit(): Promise<PlayerAuditResult> {
           issueStats,
           {
             code: 'PLAYER_FINREC_ORPHAN',
-            detail: `Player ${id} has PLAYER_FINREC link to missing FinancialRecord ${finRecId}.`,
+            detail: `Player ${id} has FINREC_PLAYER link to missing FinancialRecord ${finRecId}.`,
             entityType: EntityType.PLAYER,
             entityId: id,
             severity: 'warning',

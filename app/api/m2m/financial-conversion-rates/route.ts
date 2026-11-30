@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { iamService } from '@/lib/iam-service';
 import { getFinancialConversionRates } from '@/data-store/datastore';
+import { DEFAULT_CURRENCY_EXCHANGE_RATES } from '@/lib/constants/financial-constants';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,8 +28,18 @@ export async function GET(request: NextRequest) {
   if (authFailure) return authFailure;
 
   try {
-    const rates = await getFinancialConversionRates();
-    return NextResponse.json({ success: true, rates });
+    const configuredRates = await getFinancialConversionRates();
+    const rates = {
+      colonesToUsd: configuredRates?.colonesToUsd ?? DEFAULT_CURRENCY_EXCHANGE_RATES.colonesToUsd,
+      bitcoinToUsd: configuredRates?.bitcoinToUsd ?? DEFAULT_CURRENCY_EXCHANGE_RATES.bitcoinToUsd,
+      j$ToUSD: configuredRates?.j$ToUSD ?? DEFAULT_CURRENCY_EXCHANGE_RATES.j$ToUSD,
+    };
+    const rateSources = {
+      colonesToUsd: configuredRates?.colonesToUsd == null ? 'application-default' : 'configured',
+      bitcoinToUsd: configuredRates?.bitcoinToUsd == null ? 'application-default' : 'configured',
+      j$ToUSD: configuredRates?.j$ToUSD == null ? 'application-default' : 'configured',
+    } as const;
+    return NextResponse.json({ success: true, rates, rateSources });
   } catch (error) {
     console.error('[M2M Financial Conversion Rates GET] Error:', error);
     return NextResponse.json({ success: false, error: 'Internal server error' }, { status: 500 });

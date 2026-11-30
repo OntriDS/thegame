@@ -2,7 +2,7 @@
 import { kvGet, kvMGet, kvSet, kvDel, kvSAdd, kvSRem, kvSMembers } from '../kv';
 import { buildDataKey, buildIndexKey, buildMonthIndexKey, buildEntityIndexKey } from '../keys';
 import { EntityType } from '@/types/enums';
-import type { FinancialRecord, FinancialRecordRelationInput, Contract } from '@/types/entities';
+import type { FinancialRecord, Contract } from '@/types/entities';
 import { formatArchiveMonthKeyUTC, formatArchiveMonthKeyUTCFromParts } from '@/lib/utils/utc-utils';
 
 const ENTITY = EntityType.FINANCIAL;
@@ -85,7 +85,7 @@ export async function getFinancialsBySourceSaleId(sourceSaleId: string): Promise
   return financials;
 }
 
-export async function upsertFinancial(financial: FinancialRecord, relations?: FinancialRecordRelationInput): Promise<FinancialRecord> {
+export async function upsertFinancial(financial: FinancialRecord): Promise<FinancialRecord> {
   const key = buildDataKey(ENTITY, financial.id);
   const indexKey = buildIndexKey(ENTITY);
 

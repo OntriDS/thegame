@@ -28,12 +28,17 @@ export async function GET(
       );
     }
     
-    // Get all PLAYER_FINREC links for this player (most efficient approach)
+    // Get all canonical FinancialRecord links for this player
     const links = await getLinksFor({ type: EntityType.PLAYER, id: playerId });
-    const finrecLinks = links.filter(link => link.linkType === LinkType.PLAYER_FINREC);
+    const finrecLinks = links.filter(link =>
+      link.linkType === LinkType.FINREC_PLAYER &&
+      link.source.type === EntityType.FINANCIAL &&
+      link.target.type === EntityType.PLAYER &&
+      link.target.id === playerId
+    );
     
     // Get all FinancialRecord IDs from the links
-    const finrecIds = finrecLinks.map(link => link.target.id);
+    const finrecIds = finrecLinks.map(link => link.source.id);
     
     if (finrecIds.length === 0) {
       // No FinancialRecords linked to this player yet

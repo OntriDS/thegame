@@ -38,9 +38,19 @@ describe('entity-test: full Task completed', () => {
 
   it('creates the Task, completes it, and writes every resulting entity schema to JSON', async () => {
     for (const id of [...PREVIOUS_TEST_TASK_IDS, TEST_TASK_ID]) await removeTask(id);
-    const characters = await getAllCharacters();
-    const owner = characters.find(character => Boolean(character.playerId));
-    if (!owner?.playerId) throw new Error('Cannot run done entity-test: no Player-owned Character exists.');
+    let owner: Awaited<ReturnType<typeof getAllCharacters>>[number] | null = null;
+    for (const character of await getAllCharacters()) {
+      const characterLinks = await getLinksFor({ type: EntityType.CHARACTER, id: character.id });
+      if (characterLinks.some(link =>
+        link.linkType === 'CHARACTER_PLAYER' &&
+        link.relationship === 'primary' &&
+        link.target.type === EntityType.PLAYER
+      )) {
+        owner = character;
+        break;
+      }
+    }
+    if (!owner) throw new Error('Cannot run done entity-test: no canonical CHARACTER_PLAYER link exists.');
 
     const sites = await getAllSites();
     const site = sites.find(candidate => candidate.id === 'hq') || sites[0];
@@ -126,7 +136,7 @@ describe('entity-test: full Task completed', () => {
     expect(items.length).toBe(1);
     expect(items[0]).toMatchObject({ sourceTaskId: taskId });
     expect(financials.length).toBeGreaterThanOrEqual(1);
-    expect(financials.every(record => !record.sourceTaskId)).toBe(true);
+    expect(financials.every(record => !Object.prototype.hasOwnProperty.call(record, 'sourceTaskId'))).toBe(true);
     expect(pointEvidence).toHaveLength(1);
     expect(links).toEqual(expect.arrayContaining([
       expect.objectContaining({ linkType: 'TASK_SITE' }),

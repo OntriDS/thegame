@@ -23,7 +23,7 @@ export async function GET(
         // 2. Get Transaction History (Coins Ledger)
         const links = await getLinksFor({ type: EntityType.CHARACTER, id: characterId });
 
-        // Use valid CanonicalLinkTypes (legacy PLAYER_FINREC and FINREC_PLAYER don't exist in the canonical enum)
+        // Character-owned ledger records use FINREC_CHARACTER; Player ledger records use FINREC_PLAYER.
         const relevantLinkTypes = [
             CanonicalLinkType.FINREC_CHARACTER
         ];
@@ -43,8 +43,12 @@ export async function GET(
             playerIds.map((playerId) => getLinksFor({ type: EntityType.PLAYER, id: playerId }))
         )).flat();
         const canonicalPlayerFinancialIds = playerLinks
-            .filter((link) => link.linkType === LinkType.PLAYER_FINREC && link.target.type === EntityType.FINANCIAL)
-            .map((link) => link.target.id);
+            .filter((link) =>
+                link.linkType === LinkType.FINREC_PLAYER &&
+                link.source.type === EntityType.FINANCIAL &&
+                link.target.type === EntityType.PLAYER
+            )
+            .map((link) => link.source.id);
 
         const uniqueFinRecIds = Array.from(new Set([...finRecIds, ...canonicalPlayerFinancialIds]));
 

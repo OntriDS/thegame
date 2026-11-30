@@ -2,7 +2,7 @@
 // data-store/datastore.ts
 // Orchestration layer: repositories → workflows → links → logging
 
-import type { Task, Item, FinancialRecord, FinancialRecordRuntime, FinancialRecordRelationInput, Sale, Character, Player, PlayerAchievement, Site, Settlement, Region, Account, Business, Contract, Agent } from '@/types/entities';
+import type { Task, Item, FinancialRecord, FinancialRecordCommandInputV1, FinancialRecordRuntime, FinancialRecordRelationInput, Sale, Character, Player, PlayerAchievement, Site, Settlement, Region, Account, Business, Contract, Agent } from '@/types/entities';
 import { getSaleFinancialConsistencyIssues, roundSaleTotals } from '@/lib/utils/financial-utils';
 import { ensureItemSaleLineIds, normalizeSale } from '@/lib/utils/sale-lines-normalize';
 import { CharacterRole, EntityType, EntitySchemaVersion, ItemType, TaskPriority, TaskStatus, FinancialStatus, TaskType, SaleStatus, SaleType, ItemStatus, LinkType } from '@/types/enums';
@@ -1225,7 +1225,37 @@ export async function removeItem(id: string): Promise<void> {
 }
 
 // FINANCIALS
-export async function upsertFinancial(financial: FinancialRecordRuntime, options?: { skipWorkflowEffects?: boolean; skipLinkEffects?: boolean; forceSave?: boolean }): Promise<FinancialRecord> {
+async function financialRelationsFromLinks(id: string): Promise<FinancialRecordRelationInput> {
+  const { getLinksFor } = await import('@/links/link-registry');
+  const links = await getLinksFor({ type: EntityType.FINANCIAL, id });
+  const siteLinks = links.filter((link: any) => link.linkType === LinkType.FINREC_SITE && link.target?.type === EntityType.SITE);
+  const targetSite = siteLinks.find((link: any) => link.relationship === 'target-site');
+  const sourceSite = siteLinks.find((link: any) => link.relationship === 'source-site') ||
+    siteLinks.find((link: any) => link.relationship !== 'target-site');
+  const character = links.find((link: any) => link.linkType === LinkType.FINREC_CHARACTER && link.target?.type === EntityType.CHARACTER);
+  const task = links.find((link: any) =>
+    (link.linkType === LinkType.TASK_FINREC || link.linkType === LinkType.FINREC_TASK) &&
+    (link.source?.type === EntityType.TASK || link.target?.type === EntityType.TASK)
+  );
+  const sale = links.find((link: any) =>
+    (link.linkType === LinkType.SALE_FINREC || link.linkType === LinkType.FINREC_SALE) &&
+    (link.source?.type === EntityType.SALE || link.target?.type === EntityType.SALE)
+  );
+  const taskId = task?.source?.type === EntityType.TASK ? task.source.id : task?.target?.id;
+  const saleId = sale?.source?.type === EntityType.SALE ? sale.source.id : sale?.target?.id;
+  return {
+    siteId: sourceSite?.target?.id ?? null,
+    targetSiteId: targetSite?.target?.id ?? null,
+    characterId: character?.target?.id ?? null,
+    characterRelationship: character
+      ? character.relationship === 'beneficiary' ? 'beneficiary' : 'customer'
+      : null,
+    sourceTaskId: taskId ?? null,
+    sourceSaleId: saleId ?? null,
+  };
+}
+
+export async function upsertFinancial(financial: FinancialRecordCommandInputV1, options?: { skipWorkflowEffects?: boolean; skipLinkEffects?: boolean; forceSave?: boolean }): Promise<FinancialRecord> {
   const rawFinancial = financial as any;
   const suppliedRelations = rawFinancial.__financialRelations || {};
   const legacyRootKeys = [
@@ -1253,7 +1283,7 @@ export async function upsertFinancial(financial: FinancialRecordRuntime, options
   } as FinancialRecord;
   const previous = await repoGetFinancialById(financialNorm.id);
   const relationsProvided = Boolean(rawFinancial.__financialRelations);
-  const relations: FinancialRecordRelationInput = {
+  const commandRelations: FinancialRecordRelationInput = {
     siteId: suppliedRelations.siteId ?? null,
     targetSiteId: suppliedRelations.targetSiteId ?? null,
     characterId: suppliedRelations.characterId ?? null,
@@ -1293,7 +1323,9 @@ export async function upsertFinancial(financial: FinancialRecordRuntime, options
     }
   }
 
-  const saved = await repoUpsertFinancial(financialNorm, relations);
+  const previousRelations = previous ? await financialRelationsFromLinks(previous.id) : {};
+  const relations = relationsProvided ? commandRelations : previousRelations;
+  const saved = await repoUpsertFinancial(financialNorm);
   // Relationship values are runtime command metadata only. They are passed
   // to link/effect workflows after the clean entity has been persisted.
   const runtimeFinancial = {
@@ -1301,14 +1333,17 @@ export async function upsertFinancial(financial: FinancialRecordRuntime, options
     ...relations,
     __financialRelations: relations,
     __financialRelationsProvided: relationsProvided,
-  } as any as FinancialRecord;
+  } as FinancialRecordRuntime;
+  const previousRuntime = previous
+    ? { ...previous, ...previousRelations, __financialRelations: previousRelations }
+    : undefined;
 
   // Phase 2: Rolling Summary Update (Delta Approach)
   await SummaryService.updateFinancialCounters(saved, previous || undefined);
 
   if (!options?.skipWorkflowEffects) {
     const { onFinancialUpsert } = await import('@/workflows/entities-workflows/financial.workflow');
-    await onFinancialUpsert(runtimeFinancial, previous || undefined);
+    await onFinancialUpsert(runtimeFinancial, previousRuntime);
   }
 
   if (!options?.skipLinkEffects) {

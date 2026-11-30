@@ -2,7 +2,7 @@
 // workflows/update-propagation-utils.ts
 // Comprehensive update propagation across ALL entity relationships
 
-import type { Task, Item, Sale, FinancialRecord, Character, Player } from '@/types/entities';
+import type { Task, Item, Sale, FinancialRecord, FinancialRecordRuntime, Character, Player } from '@/types/entities';
 import { EntityType, TaskStatus, CharacterRole, LinkType, SaleType, SaleStatus } from '@/types/enums';
 import { deleteEffectClaim, isEffectCompleted, acquireEffectClaim, resolveEffectClaim } from '@/lib/domain/effects/effect-claim-store';
 import { EffectClaimStatus } from '@/types/enums';
@@ -183,18 +183,15 @@ export async function updateFinancialRecordsFromTask(
 // ============================================================================
 
 async function getFinancialSourceTaskId(record: FinancialRecord): Promise<string | null> {
-  const legacy = (record as any).sourceTaskId;
-  if (legacy) return legacy;
   const links = await getLinksFor({ type: EntityType.FINANCIAL, id: record.id });
   const link = links.find((candidate: any) =>
-    candidate.linkType === LinkType.TASK_FINREC && candidate.source?.type === EntityType.TASK
+    (candidate.linkType === LinkType.TASK_FINREC || candidate.linkType === LinkType.FINREC_TASK) &&
+    (candidate.source?.type === EntityType.TASK || candidate.target?.type === EntityType.TASK)
   ) as any;
-  return link?.source?.id || null;
+  return link?.source?.type === EntityType.TASK ? link.source.id : link?.target?.id || null;
 }
 
 async function getFinancialSiteId(record: FinancialRecord): Promise<string | null> {
-  const legacy = (record as any).targetSiteId || (record as any).siteId;
-  if (legacy) return legacy;
   const links = await getLinksFor({ type: EntityType.FINANCIAL, id: record.id });
   const target = links.find((candidate: any) =>
     candidate.linkType === LinkType.FINREC_SITE &&
@@ -208,8 +205,8 @@ async function getFinancialSiteId(record: FinancialRecord): Promise<string | nul
 }
 
 export async function updateTasksFromFinancialRecord(
-  record: FinancialRecord,
-  previousRecord: FinancialRecord
+  record: FinancialRecordRuntime,
+  previousRecord: FinancialRecordRuntime
 ): Promise<void> {
   try {
     console.log(`[updateTasksFromFinancialRecord] Updating tasks for financial record: ${record.name}`);
@@ -491,8 +488,8 @@ export async function updateItemsCreatedByTask(
 // ============================================================================
 
 export async function updateItemsCreatedByRecord(
-  record: FinancialRecord,
-  previousRecord: FinancialRecord
+  record: FinancialRecordRuntime,
+  previousRecord: FinancialRecordRuntime
 ): Promise<void> {
   try {
     console.log(`[updateItemsCreatedByRecord] Updating items for financial record: ${record.name}`);

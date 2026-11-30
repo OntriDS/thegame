@@ -12,7 +12,7 @@
  * from @/data-store/datastore, which is server-side only.
  */
 
-import type { Task, Item, Sale, FinancialRecord, Character, Player, Site, Account, Settlement, Region, AISession, Business, Contract, SummaryTotals } from '@/types/entities';
+import type { Task, Item, Sale, FinancialRecord, FinancialRecordCommandInputV1, Character, Player, Site, Account, Settlement, Region, AISession, Business, Contract, SummaryTotals } from '@/types/entities';
 import type { MapReadModel } from '@/types/map-types';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import type { AISystemPreset } from '@/lib/ai/system-presets';
@@ -389,7 +389,7 @@ export const ClientAPI = {
     return await res.json();
   },
 
-  upsertFinancialRecord: async (record: FinancialRecord, options?: { force?: boolean }): Promise<FinancialRecord> => {
+  upsertFinancialRecord: async (record: FinancialRecordCommandInputV1, options?: { force?: boolean }): Promise<FinancialRecord> => {
     let url = '/api/financials';
     if (options?.force) {
       url += '?force=true';
@@ -415,7 +415,7 @@ export const ClientAPI = {
     if (!res.ok) throw new Error('Failed to delete financial');
   },
 
-  upsertFinancialRecordQueued: async (record: FinancialRecord, priority: number = 1): Promise<string> => {
+  upsertFinancialRecordQueued: async (record: FinancialRecordCommandInputV1, priority: number = 1): Promise<string> => {
     const res = await request('/api/financials/queued', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

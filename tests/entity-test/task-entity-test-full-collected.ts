@@ -120,7 +120,7 @@ describe('entity-test: full Task collected', () => {
       ownerIds: [linkedOwner.id],
       context: { ...created.context },
       __counterparty: { id: linkedOwner.id, role: 'beneficiary' },
-      doneAt,
+      lifecycle: { ...(created as any).lifecycle, doneAt },
       updatedAt: doneAt,
     } as any, { skipDuplicateCheck: true });
 
@@ -147,7 +147,7 @@ describe('entity-test: full Task collected', () => {
       ownerIds: [linkedOwner.id],
       context: { ...taskAfterDone.context },
       __counterparty: { id: linkedOwner.id, role: 'beneficiary' },
-      collectedAt,
+      lifecycle: { ...(taskAfterDone as any).lifecycle, collectedAt },
       updatedAt: collectedAt,
     } as any, { skipDuplicateCheck: true });
 

@@ -4,7 +4,7 @@
 import { isValid } from 'date-fns';
 
 import { EntityType, LogEventType, FinancialStatus } from '@/types/enums';
-import type { FinancialRecord } from '@/types/entities';
+import type { FinancialRecord, FinancialRecordRuntime } from '@/types/entities';
 import {
   appendEntityLog,
   updateEntityLeanFields,
@@ -32,7 +32,7 @@ import { getUTCNow, endOfMonthUTC, formatArchiveMonthKeyUTC } from '@/lib/utils/
 import { buildMonthIndexKey, buildArchiveMonthsKey } from '@/data-store/keys';
 import { recalculateCharacterWallet } from '../financial-record-utils';
 import { ensureCounterpartyRoleDatastore } from '@/lib/utils/character-role-sync-server';
-import { getFinancialCounterpartyId, getFinancialCounterpartyRole } from '@/lib/financial-record-counterparty-id';
+import { getFinancialCounterpartyId, getFinancialCounterpartyRole, resolveFinancialCounterpartyFromLinks } from '@/lib/financial-record-counterparty-id';
 /**
  * Anchor date for financial logs / archive: doneAt, else closing date of year/month (not last-save createdAt),
  * else createdAt, else fallback.
@@ -61,7 +61,7 @@ function getFinancialDoneTimestamp(f: FinancialRecord): Date {
   return getFinancialLogAnchorDate(f);
 }
 
-export async function onFinancialUpsert(financial: FinancialRecord, previousFinancial?: FinancialRecord): Promise<void> {
+export async function onFinancialUpsert(financial: FinancialRecordRuntime, previousFinancial?: FinancialRecordRuntime): Promise<void> {
   // New financial record creation
   if (!previousFinancial) {
     const effectKey = EffectKeys.created('financial', financial.id);
@@ -196,11 +196,13 @@ export async function onFinancialUpsert(financial: FinancialRecord, previousFina
     }
 
     const latestNewFinancial = (await getFinancialById(financial.id)) || financial;
-    const latestCounterpartyId = getFinancialCounterpartyId(latestNewFinancial);
-    if (latestCounterpartyId && getFinancialCounterpartyRole(latestNewFinancial)) {
+    const latestLinkedCounterparty = await resolveFinancialCounterpartyFromLinks(latestNewFinancial);
+    const latestCounterpartyId = getFinancialCounterpartyId(latestNewFinancial) || latestLinkedCounterparty.characterId;
+    const latestCounterpartyRole = getFinancialCounterpartyRole(latestNewFinancial) || latestLinkedCounterparty.role;
+    if (latestCounterpartyId && latestCounterpartyRole) {
       await ensureCounterpartyRoleDatastore(
         latestCounterpartyId,
-        getFinancialCounterpartyRole(latestNewFinancial)
+        latestCounterpartyRole
       );
     }
 

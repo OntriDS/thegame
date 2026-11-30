@@ -3,7 +3,7 @@
 // Character Creation System - DNA/RNA Molecular Pattern Implementation
 // Creates characters from Tasks, Sales, Financial Records, and Items using emissary fields
 
-import type { Task, Sale, FinancialRecord, Item, Character } from '@/types/entities';
+import type { Task, Sale, FinancialRecordRuntime, Item, Character } from '@/types/entities';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { CharacterRole } from '@/types/enums';
 import { upsertCharacter } from '@/data-store/datastore';
@@ -11,6 +11,7 @@ import { acquireEffectClaim, resolveEffectClaim, deleteEffectClaim, deleteEffect
 import { EffectClaimStatus } from '@/types/enums';
 import { EffectKeys } from '@/data-store/keys';
 import { getTaskCounterpartyRole } from '@/workflows/task-counterparty-resolution';
+import { getFinancialCounterpartyRole } from '@/lib/financial-record-counterparty-id';
 
 /**
  * Creates a Character entity from emissary fields
@@ -93,7 +94,7 @@ export async function createCharacterFromSale(sale: Sale): Promise<Character | n
   return createCharacterFromEntity('sale', sale.id, sale.counterpartyName || sale.name, sale.context?.newCustomerName);
 }
 
-export async function createCharacterFromFinancial(record: FinancialRecord): Promise<Character | null> {
+export async function createCharacterFromFinancial(record: FinancialRecordRuntime): Promise<Character | null> {
   const newCustomerName = record.context?.newCustomerName;
   if (!newCustomerName) {
     return null;
@@ -103,7 +104,7 @@ export async function createCharacterFromFinancial(record: FinancialRecord): Pro
     record.id,
     record.name,
     newCustomerName,
-    record.context?.counterparty?.role || CharacterRole.CUSTOMER
+    getFinancialCounterpartyRole(record) || CharacterRole.CUSTOMER
   );
 }
 

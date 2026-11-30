@@ -286,6 +286,11 @@ export type FinrecItemLinkV1 = LinkEnvelopeV1<
   { relationship: 'item-bought' }
 >;
 
+export type FinrecPlayerLinkV1 = LinkEnvelopeV1<
+  CanonicalLinkType.FINREC_PLAYER,
+  { relationship: 'ledger-entry' | 'cash-out-counterparty' }
+>;
+
 export type SaleSiteLinkV1 = LinkEnvelopeV1<
   CanonicalLinkType.SALE_SITE,
   { relationship: 'sold-at' }
@@ -341,6 +346,7 @@ export type CanonicalLink =
   | SiteSettlementLinkV1
   | FinrecSiteLinkV1
   | FinrecItemLinkV1
+  | FinrecPlayerLinkV1
   | FinrecCharacterLinkV1
   | SiteSiteLinkV1
   | CharacterContractLinkV1
@@ -969,7 +975,6 @@ export interface FinancialJournalTransactionV1 extends EntityEnvelope {
 }
 
 export interface FinancialRecordContextV1 {
-  counterparty?: TaskCounterpartyFacetV1;
   jungleCoins?: number; // J$ internal currency value
   /** Operational payment state replacing legacy root payment booleans. */
   paymentObservation?: {
@@ -1005,20 +1010,7 @@ export interface FinancialRecord extends EntityEnvelope {
   station: Station;
   type: 'company' | 'personal';
 
-  // Read-only/transient command compatibility. The persistence boundary strips
-  // these values; canonical relationships live in the Link Registry.
-  /** @deprecated transient relation input; use FINREC_SITE Links. */
-  siteId?: EntityId | null;
-  /** @deprecated transient relation input; use FINREC_SITE Links. */
-  targetSiteId?: EntityId | null;
-  /** @deprecated transient relation input; use FINREC_CHARACTER Links. */
-  characterId?: EntityId | null;
-  /** @deprecated transient creator input; never persisted. */
-  playerCharacterId?: EntityId | null;
-  /** @deprecated transient relation input; use FINREC_TASK Links. */
-  sourceTaskId?: EntityId | null;
-  /** @deprecated transient relation input; use FINREC_SALE Links. */
-  sourceSaleId?: EntityId | null;
+  // Sales-channel attribution is used by analytics and remains entity data.
   salesChannel?: Station | null;
 
   // Financial Data (Calculated via strict Money objects)
@@ -1048,9 +1040,17 @@ export interface FinancialRecordRelationInput {
   characterRelationship?: CustomerCounterpartyRole | null;
 }
 
-export type FinancialRecordRuntime = FinancialRecord & {
+/** Command shape accepted by financial write boundaries. */
+export type FinancialRecordCommandInputV1 = FinancialRecord & {
   __financialRelations?: FinancialRecordRelationInput;
 };
+
+/** Internal transient projection used by workflows after Link resolution. */
+export type FinancialRecordRuntime = FinancialRecord &
+  Omit<FinancialRecordRelationInput, 'playerCharacterId'> & {
+    __financialRelations?: FinancialRecordRelationInput;
+    __financialRelationsProvided?: boolean;
+  };
 
 /** Company financial summary for a month */
 export interface CompanyMonthlySummary {

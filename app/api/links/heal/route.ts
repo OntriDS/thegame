@@ -1,6 +1,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { requireAdminAuth } from '@/lib/api-auth';
 import { getAllFinancials, getTaskById, getSaleById } from '@/data-store/datastore';
+import type { FinancialRecordRuntime } from '@/types/entities';
 import { getLinksFor, createLink } from '@/links/link-registry';
 import { EntityType, LinkType } from '@/types/enums';
 import { makeLink } from '@/links/links-workflows';
@@ -17,17 +18,20 @@ export async function POST(req: NextRequest) {
     let repairedCount = 0;
     
     for (const fin of financials) {
-      if (fin.sourceTaskId) {
+      // This admin repair endpoint is the explicit adapter for records that
+      // still arrive with transient relation projections.
+      const relationView = fin as FinancialRecordRuntime;
+      if (relationView.sourceTaskId) {
         // Find existing links for this financial record
         const finLinks = await getLinksFor({ type: EntityType.FINANCIAL, id: fin.id });
         const hasTaskLink = finLinks.some(l => 
           l.linkType === LinkType.TASK_FINREC &&
-          ((l.source.type === EntityType.TASK && l.source.id === fin.sourceTaskId) &&
+          ((l.source.type === EntityType.TASK && l.source.id === relationView.sourceTaskId) &&
            (l.target.type === EntityType.FINANCIAL && l.target.id === fin.id))
         );
         
         if (!hasTaskLink) {
-           const task = await getTaskById(fin.sourceTaskId);
+           const task = await getTaskById(relationView.sourceTaskId);
            if (task) {
              const newLink = makeLink(
                LinkType.TASK_FINREC,
@@ -47,16 +51,16 @@ export async function POST(req: NextRequest) {
       }
 
       // Heal SALE_FINREC just in case
-      if (fin.sourceSaleId) {
+      if (relationView.sourceSaleId) {
         const finLinks = await getLinksFor({ type: EntityType.FINANCIAL, id: fin.id });
         const hasSaleLink = finLinks.some(l => 
           l.linkType === LinkType.SALE_FINREC &&
-          ((l.source.type === EntityType.SALE && l.source.id === fin.sourceSaleId) &&
+          ((l.source.type === EntityType.SALE && l.source.id === relationView.sourceSaleId) &&
            (l.target.type === EntityType.FINANCIAL && l.target.id === fin.id))
         );
         
         if (!hasSaleLink) {
-           const sale = await getSaleById(fin.sourceSaleId);
+           const sale = await getSaleById(relationView.sourceSaleId);
            if (sale) {
              const newLink = makeLink(
                LinkType.SALE_FINREC,

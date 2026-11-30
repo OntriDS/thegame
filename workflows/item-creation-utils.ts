@@ -3,7 +3,7 @@
 // Item Creation System - DNA/RNA Molecular Pattern Implementation
 // Creates items from Tasks and Financial Records using emissary fields
 
-import type { Task, Item, FinancialRecord } from '@/types/entities';
+import type { Task, Item, FinancialRecordRuntime } from '@/types/entities';
 import { ItemStatus, ItemType, LinkType, EntityType, TaskStatus, EntitySchemaVersion } from '@/types/enums';
 import { upsertItem, removeItem, getItemsBySourceTaskId, getItemsBySourceRecordId, getItemById } from '@/data-store/datastore';
 // links are created by processLinkEntity()
@@ -188,7 +188,7 @@ export async function createItemFromTask(task: Task): Promise<Item | null> {
  * IDEMPOTENT: Relies on Effects Registry to prevent duplicate creation
  * This function is only called when Effects Registry confirms no item exists yet
  */
-export async function createItemFromRecord(record: FinancialRecord): Promise<Item | null> {
+export async function createItemFromRecord(record: FinancialRecordRuntime): Promise<Item | null> {
   try {
     const plan = record.context?.productionPlan;
     const outputItemType = plan?.outputItemType ?? (record as any).outputItemType;

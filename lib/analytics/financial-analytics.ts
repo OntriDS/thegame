@@ -11,8 +11,6 @@ import type { Station } from '@/types/type-aliases';
 import { extractMoneyValue } from '@/lib/utils/financial-utils';
 
 async function getLinkedSaleId(record: FinancialRecord): Promise<string | null> {
-  const legacy = (record as any).sourceSaleId;
-  if (legacy) return legacy;
   const links = await getLinksFor({ type: EntityType.FINANCIAL, id: record.id });
   const link = links.find((candidate: any) =>
     (candidate.linkType === LinkType.FINREC_SALE && candidate.target?.type === EntityType.SALE) ||
