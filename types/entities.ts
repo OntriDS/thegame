@@ -1258,6 +1258,8 @@ export interface SaleContextV1 {
 
 /** Customer-facing additions included in an Online checkout total. */
 export interface OnlineSaleContextV1 {
+  /** The approved TheGame Drop used to price this pending online Sale. */
+  promotionId?: EntityId;
   checkoutCharges?: {
     shipping?: Money;
     transactionFee?: Money;

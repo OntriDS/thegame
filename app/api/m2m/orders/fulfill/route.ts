@@ -16,6 +16,7 @@ type FulfillOrderRequest = {
   saleStatus?: string;
   commission?: number;
   paymentAmount?: number;
+  paymentCurrency?: string;
   paymentMethod?: string;
 };
 
@@ -96,6 +97,13 @@ export async function POST(request: NextRequest) {
     const paymentAmount = typeof body.paymentAmount === 'number' && Number.isFinite(body.paymentAmount)
       ? body.paymentAmount
       : extractMoneyValue(sale.totals?.totalRevenue);
+    if (sale.context?.onlineSaleContext?.promotionId) {
+      const expectedAmount = extractMoneyValue(sale.totals?.totalRevenue);
+      const expectedCurrency = sale.totals?.totalRevenue?.currency;
+      if (Math.abs(paymentAmount - expectedAmount) > 0.01 || body.paymentCurrency !== expectedCurrency) {
+        return NextResponse.json({ success: false, error: 'Drop payment amount or currency does not match the saved Sale.' }, { status: 409 });
+      }
+    }
     const chargedAt = sale.lifecycle?.chargedAt || getUTCNow();
     const existingPayment = sale.payments?.[0];
 

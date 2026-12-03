@@ -13,6 +13,7 @@ import {
 } from '@/data-store/repositories/item.repo';
 import type { Item } from '@/types/entities';
 import { getUTCNow } from '@/lib/utils/utc-utils';
+import { getStorePromotionForProjection, getStorePromotions } from '@/data-store/repositories/store-promotion.repo';
 
 const NEW_ITEM_MEDIA_PLACEHOLDER = 'items/system/placeholder/no-image-main.png';
 const NEW_ITEM_STATUS: ItemStatus = (ItemStatus as { DRAFT?: ItemStatus }).DRAFT ?? ItemStatus.CREATED;
@@ -377,9 +378,12 @@ export async function GET(request: NextRequest) {
         );
       }
 
+      const promotion = statusFilter === 'for-sale'
+        ? await getStorePromotionForProjection(raw.id, getUTCNow().toISOString())
+        : null;
       return NextResponse.json({
         success: true,
-        item: toStoreItemPayload(raw),
+        item: toStoreItemPayload(raw, promotion),
       });
     }
 
@@ -450,7 +454,13 @@ export async function GET(request: NextRequest) {
 
     const startIndex = (page - 1) * limit;
     const paginatedItems = filteredItems.slice(startIndex, startIndex + limit);
-    const storeItems = paginatedItems.map((item) => toStoreItemPayload(item));
+    const now = getUTCNow().toISOString();
+    const promotions = statusFilter === 'for-sale' ? await getStorePromotions() : [];
+    const activeByItem = new Map(promotions
+      .filter((offer) => offer.status === 'approved' && offer.endsAt > now)
+      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+      .map((offer) => [offer.itemId, offer]));
+    const storeItems = paginatedItems.map((item) => toStoreItemPayload(item, activeByItem.get(item.id) ?? null));
 
     return NextResponse.json({
       success: true,
@@ -629,7 +639,7 @@ function cdnUrlForObjectKey(key: string | undefined): string | undefined {
   return `${getPublicCdnOrigin()}/${path}`;
 }
 
-function toStoreItemPayload(item: Item) {
+function toStoreItemPayload(item: Item, promotion?: Awaited<ReturnType<typeof getStorePromotionForProjection>>) {
   const cdn = cdnUrlForObjectKey;
   return {
     id: item.id,
@@ -642,6 +652,14 @@ function toStoreItemPayload(item: Item) {
     size: item.context?.size,
     status: item.status,
     price: item.pricing?.targetPrice,
+    promotion: promotion ? {
+      id: promotion.id,
+      percentOff: promotion.percentOff,
+      startsAt: promotion.startsAt,
+      endsAt: promotion.endsAt,
+      regularPrice: promotion.regularPrice,
+      dropPrice: promotion.dropPrice,
+    } : undefined,
     year: item.context?.year,
     createdAt: item.createdAt,
     stock: item.stock || [],

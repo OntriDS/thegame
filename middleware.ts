@@ -3,15 +3,24 @@
 // 0 Redis calls for Auth - Integrated Rate Limiting
  
 import { NextRequest, NextResponse } from 'next/server';
-import { iamService } from '@/lib/iam-service';
+import { verifySessionJwt } from '@/lib/auth/verify-session-jwt';
 import { Ratelimit } from '@upstash/ratelimit';
-import { Redis } from '@upstash/redis';
-import { isFounder, isGameAdmin } from '@/integrity/iam/permissions';
+import { Redis } from '@upstash/redis/cloudflare';
+import { createPermissionEvaluator, isFounder, isGameAdmin } from '@/integrity/iam/permissions';
 import { ADMIN_SECTIONS } from '@/lib/constants/sections';
+
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+if (!redisUrl) {
+  console.warn('[Upstash Redis] Unable to find environment variable: `UPSTASH_REDIS_REST_URL`');
+}
+if (!redisToken) {
+  console.warn('[Upstash Redis] Unable to find environment variable: `UPSTASH_REDIS_REST_TOKEN`');
+}
 
 // Initialize Rate Limiter: 60 requests per minute per IP
 const ratelimit = new Ratelimit({
-  redis: Redis.fromEnv(),
+  redis: new Redis({ url: redisUrl, token: redisToken }),
   limiter: Ratelimit.fixedWindow(60, '1 m'),
   analytics: false,
   prefix: 'thegame:ratelimit',
@@ -69,11 +78,11 @@ export async function middleware(request: NextRequest) {
 
   // 4. Token Verification Flow
   try {
-    const user = await iamService.verifyJWT(token);
+    const user = await verifySessionJwt(token);
 
     if (user && user.isActive) {
       const isAuthorizedForAdmin = isGameAdmin(user.roles);
-      const permissions = iamService.getPermissions(user);
+      const permissions = createPermissionEvaluator(user.roles);
       const hasFounderRole = isFounder(user.roles);
 
       if (!isAuthorizedForAdmin) {

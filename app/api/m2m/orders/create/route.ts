@@ -8,6 +8,9 @@ import { SalesStation } from '@/lib/storage/taxonomy';
 import type { Sale, SaleLine, ItemSaleLine } from '@/types/entities';
 import { getSaleById, upsertSale } from '@/data-store/datastore';
 import { toMoney } from '@/lib/utils/financial-utils';
+import { getItemById } from '@/data-store/repositories/item.repo';
+import { getStorePromotionById, getStorePromotions } from '@/data-store/repositories/store-promotion.repo';
+import { ItemStatus } from '@/types/enums';
 
 type CreateOrderRequest = {
   orderId?: string;
@@ -27,6 +30,7 @@ type CreateOrderRequest = {
     transactionFee?: number;
     processingFee?: number;
   };
+  promotionId?: string;
 };
 
 function normalizeNumber(value: unknown, fallback = 0): number {
@@ -123,12 +127,69 @@ export async function POST(request: NextRequest) {
     }
 
     const body = (await request.json()) as CreateOrderRequest;
-    const lines = normalizeLines(body.items);
+    let lines = normalizeLines(body.items);
     if (!lines.length) {
       return NextResponse.json(
         { success: false, error: 'Invalid request: missing sale items' },
         { status: 400 },
       );
+    }
+
+    let discountTotal = 0;
+    let subtotal = 0;
+    let totalRevenue: number;
+    if (body.promotionId) {
+      const offer = await getStorePromotionById(body.promotionId);
+      const nowIso = getUTCNow().toISOString();
+      if (!offer || offer.status !== 'approved' || offer.startsAt > nowIso || nowIso >= offer.endsAt) {
+        return NextResponse.json({ success: false, error: 'The Drop offer is unavailable or expired.' }, { status: 409 });
+      }
+      const canonicalLines: ItemSaleLine[] = [];
+      let subtotalMinor = BigInt(0);
+      let discountMinorTotal = BigInt(0);
+      for (const submittedLine of lines) {
+        const item = await getItemById(submittedLine.itemId);
+        if (!item || item.status !== ItemStatus.FOR_SALE) {
+          return NextResponse.json({ success: false, error: 'An Item in this order is unavailable.' }, { status: 409 });
+        }
+        const regular = item.pricing.targetPrice;
+        if (regular.currency !== 'USD' || regular.currency !== offer.regularPrice.currency || (item.id === offer.itemId &&
+          (regular.minorUnits !== offer.regularPrice.minorUnits || regular.currency !== offer.regularPrice.currency))) {
+          return NextResponse.json({ success: false, error: 'Item pricing changed after this Drop was approved.' }, { status: 409 });
+        }
+        const discountMinor = item.id === offer.itemId
+          ? (BigInt(regular.minorUnits) * BigInt(offer.percentOff) + BigInt(50)) / BigInt(100)
+          : BigInt(0);
+        subtotalMinor += BigInt(regular.minorUnits) * BigInt(submittedLine.quantity);
+        discountMinorTotal += discountMinor * BigInt(submittedLine.quantity);
+        canonicalLines.push({
+          ...submittedLine,
+          description: item.name,
+          unitPrice: regular,
+          ...(item.id === offer.itemId ? { discount: { percent: offer.percentOff } } : {}),
+        });
+      }
+      if (!canonicalLines.some((line) => line.itemId === offer.itemId)) {
+        return NextResponse.json({ success: false, error: 'The order does not contain the Item in this Drop.' }, { status: 400 });
+      }
+      lines = canonicalLines;
+      subtotal = Number(subtotalMinor) / 100;
+      discountTotal = Number(discountMinorTotal) / 100;
+      const charges = normalizeCheckoutCharges(body.checkoutCharges)?.checkoutCharges ?? {};
+      const chargeMinor = Object.values(charges).reduce((sum, amount) => sum + BigInt((amount as { minorUnits: string }).minorUnits), BigInt(0));
+      totalRevenue = Number((subtotalMinor - discountMinorTotal + chargeMinor)) / 100;
+    } else {
+      const lineItemIds = new Set(lines.map((line) => line.itemId));
+      const currentOffers = await getStorePromotions();
+      const checkoutNow = getUTCNow().toISOString();
+      const activeDrop = currentOffers.find((offer) => offer.status === 'approved' &&
+        lineItemIds.has(offer.itemId) && offer.startsAt <= checkoutNow && checkoutNow < offer.endsAt);
+      if (activeDrop) {
+        return NextResponse.json({ success: false, error: 'A Drop is active for an Item in this cart. Refresh the Item and start checkout again.' }, { status: 409 });
+      }
+      const totals = buildTotals(lines, body.total);
+      subtotal = Number(totals.subtotal);
+      totalRevenue = Number(totals.totalRevenue);
     }
 
     const now = getUTCNow();
@@ -148,7 +209,12 @@ export async function POST(request: NextRequest) {
         { status: 409 },
       );
     }
-    const total = buildTotals(lines, body.total);
+    const total = {
+      subtotal: toMoney(subtotal),
+      discountTotal: discountTotal ? toMoney(discountTotal) : toMoney(0),
+      taxTotal: toMoney(0),
+      totalRevenue: toMoney(totalRevenue),
+    };
     const siteId = normalizeString(body.siteId) || 'site-akiles-ecosystem';
     const characterId = normalizeString(body.characterId);
     const onlineSaleContext = normalizeCheckoutCharges(body.checkoutCharges);
@@ -160,7 +226,12 @@ export async function POST(request: NextRequest) {
       description: `Order created by M2M from Akiles Ecosystem`,
       context: {
         source: 'akiles-ecosystem',
-        ...(onlineSaleContext ? { onlineSaleContext } : {}),
+        ...(onlineSaleContext || body.promotionId ? {
+          onlineSaleContext: {
+            ...(onlineSaleContext?.checkoutCharges ? { checkoutCharges: onlineSaleContext.checkoutCharges } : {}),
+            ...(body.promotionId ? { promotionId: body.promotionId } : {}),
+          },
+        } : {}),
       },
       type: SaleType.ONLINE,
       status: SaleStatus.PENDING,
