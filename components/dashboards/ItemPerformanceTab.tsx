@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Package, BarChart3, TrendingUp, Layers } from 'lucide-react';
 import { SummaryTotals } from '@/types/entities';
 import { formatCurrency } from '@/lib/utils/financial-utils';
-import { ProductPerformance } from '@/lib/analytics/financial-analytics';
+import type { ProductPerformance } from '@/lib/analytics/financial-analytics';
 
 interface ItemPerformanceTabProps {
   selectedMonthKey: string;

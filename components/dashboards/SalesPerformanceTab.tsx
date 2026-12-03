@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ShoppingBag, BarChart3, Grid3x3, TrendingUp } from 'lucide-react';
 import { SummaryTotals } from '@/types/entities';
 import { formatCurrency } from '@/lib/utils/financial-utils';
-import {
+import type {
   ChannelPerformance,
   ProductChannelMatrix,
 } from '@/lib/analytics/financial-analytics';
