@@ -18,7 +18,8 @@ async function authorize(request: NextRequest) {
   const result = await iamService.verifyM2MToken(header.slice(7));
   // The store frontend reads and applies Drops; Pixelbrain's interactive
   // Workbench action creates/cancels them after explicit Creator approval.
-  return result.valid && ['akiles-ecosystem', 'pixelbrain'].includes(result.appId);
+  return result.valid && result.appId !== undefined &&
+    ['akiles-ecosystem', 'pixelbrain'].includes(result.appId);
 }
 
 export async function GET(request: NextRequest) {
