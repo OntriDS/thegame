@@ -32,7 +32,8 @@ import { getUTCNow, endOfMonthUTC, formatArchiveMonthKeyUTC } from '@/lib/utils/
 import { buildMonthIndexKey, buildArchiveMonthsKey } from '@/data-store/keys';
 import { recalculateCharacterWallet } from '../financial-record-utils';
 import { ensureCounterpartyRoleDatastore } from '@/lib/utils/character-role-sync-server';
-import { getFinancialCounterpartyId, getFinancialCounterpartyRole, resolveFinancialCounterpartyFromLinks } from '@/lib/financial-record-counterparty-id';
+import { getFinancialCounterpartyId, getFinancialCounterpartyRole } from '@/lib/financial-record-counterparty-id';
+import { resolveFinancialCounterpartyFromLinks } from '@/lib/financial-record-counterparty-links';
 /**
  * Anchor date for financial logs / archive: doneAt, else closing date of year/month (not last-save createdAt),
  * else createdAt, else fallback.
