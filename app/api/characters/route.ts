@@ -6,12 +6,11 @@ import { iamService } from '@/lib/iam-service';
 import { CharacterRole, CHARACTER_ROLE_TYPES, EntityType, FinancialStatus, LinkType, SaleStatus } from '@/types/enums';
 import { characterHasSpecialRole, normalizeCharacterRole } from '@/lib/character-roles';
 import { canGrantSpecialRole, getRoleGrantDenialReason } from '@/lib/game-mechanics/roles-rules';
-import { getAllCharacters, getCharacterById, upsertCharacter, getFinancialById, getSaleById } from '@/data-store/datastore';
+import { getAllCharacters, getCharacterById, upsertCharacter, getFinancialsByIds, getSalesByIds } from '@/data-store/datastore';
 import type { Character } from '@/types/entities';
 import { getLinksFor } from '@/links/link-registry';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { extractMoneyValue } from '@/lib/utils/financial-utils';
-import { getSaleCharacterId } from '@/lib/sale-character-id';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,7 +61,6 @@ const buildDirectoryRoleCounts = (characters: Character[]): Record<string, numbe
 
 const buildDirectoryAmountTotals = async (characterIds: string[]): Promise<Map<string, DirectoryAmountTotals>> => {
   const totals = new Map<string, DirectoryAmountTotals>();
-  const idSet = new Set(characterIds);
 
   for (const characterId of characterIds) {
     totals.set(characterId, { purchasedAmount: 0, beneficiaryPaidAmount: 0 });
@@ -86,24 +84,27 @@ const buildDirectoryAmountTotals = async (characterIds: string[]): Promise<Map<s
   const saleIdsByCharacter = new Map<string, Set<string>>();
   for (const { characterId, links } of characterLinks) {
     for (const link of links) {
-      if (![LinkType.SALE_CHARACTER, LinkType.CHARACTER_SALE].includes(link.linkType)) continue;
-      const saleId = link.source.type === EntityType.SALE
-        ? link.source.id
-        : link.target.type === EntityType.SALE
-          ? link.target.id
-          : null;
-      if (!saleId) continue;
+      if (
+        link.linkType !== LinkType.SALE_CHARACTER ||
+        link.source.type !== EntityType.SALE ||
+        link.target.type !== EntityType.CHARACTER ||
+        (link.relationship && link.relationship !== 'customer')
+      ) continue;
+
+      const saleId = link.source.id;
       const saleIds = saleIdsByCharacter.get(characterId) || new Set<string>();
       saleIds.add(saleId);
       saleIdsByCharacter.set(characterId, saleIds);
     }
   }
 
+  const allSaleIds = [...new Set([...saleIdsByCharacter.values()].flatMap((ids) => [...ids]))];
+  const salesById = new Map((await getSalesByIds(allSaleIds)).map((sale) => [sale.id, sale]));
+
   for (const [characterId, saleIds] of saleIdsByCharacter) {
     for (const saleId of saleIds) {
-      const sale = await getSaleById(saleId);
+      const sale = salesById.get(saleId);
       if (!sale || sale.status !== SaleStatus.CHARGED && sale.status !== SaleStatus.COLLECTED) continue;
-      if (getSaleCharacterId(sale) !== characterId) continue;
 
       const amount = extractMoneyValue(sale.totals?.totalRevenue);
       if (!Number.isFinite(amount) || amount <= 0) continue;
@@ -136,7 +137,7 @@ const buildDirectoryAmountTotals = async (characterIds: string[]): Promise<Map<s
   }
 
   const beneficiaryFinancialIds = Array.from(financialIdToCharacterIds.keys());
-  const beneficiaryFinancials = await Promise.all(beneficiaryFinancialIds.map((id) => getFinancialById(id)));
+  const beneficiaryFinancials = await getFinancialsByIds(beneficiaryFinancialIds);
 
   for (const financial of beneficiaryFinancials) {
     if (!financial) continue;

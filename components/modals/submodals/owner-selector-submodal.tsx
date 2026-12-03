@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +40,7 @@ export default function OwnerSelectorModal({
   onMultiSelect,
   currentOwnerIds = []
 }: OwnerSelectorModalProps) {
+  const currentOwnerIdsKey = JSON.stringify(currentOwnerIds);
   const [characters, setCharacters] = useState<Character[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(currentOwnerId || null);
@@ -70,19 +71,11 @@ export default function OwnerSelectorModal({
   }, [activeRoles]);
 
   // Load characters when modal opens
-  useEffect(() => {
-    if (open) {
-      loadCharacters();
-      setSelectedId(currentOwnerId || null);
-      setSelectedIds(currentOwnerIds || []);
-    }
-  }, [open, currentOwnerId, JSON.stringify(currentOwnerIds)]);
-
-  const loadCharacters = async () => {
+  const loadCharacters = useCallback(async () => {
     try {
       setLoading(true);
       const { ClientAPI } = await import('@/lib/client-api');
-      const allCharacters = await ClientAPI.getCharacters();
+      const allCharacters = await ClientAPI.getCharacters('special');
       
       // Filter characters that have at least one allowed role and are active
       const ownerCharacters = allCharacters.filter((c: Character) => {
@@ -96,7 +89,14 @@ export default function OwnerSelectorModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    void loadCharacters();
+    setSelectedId(currentOwnerId || null);
+    setSelectedIds(JSON.parse(currentOwnerIdsKey) as string[]);
+  }, [open, currentOwnerId, currentOwnerIdsKey, loadCharacters]);
 
   const toggleRole = (role: CharacterRole) => {
     setActiveRoles(prev => 

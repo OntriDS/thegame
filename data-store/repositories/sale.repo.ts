@@ -23,6 +23,19 @@ export async function getAllSales(): Promise<Sale[]> {
   return sales.filter((sale): sale is Sale => sale !== null && sale !== undefined);
 }
 
+export async function getSalesByIds(ids: string[]): Promise<Sale[]> {
+  if (ids.length === 0) return [];
+
+  const keys = [...new Set(ids)].map(id => buildDataKey(ENTITY, id));
+  const sales: Sale[] = [];
+  for (let i = 0; i < keys.length; i += 500) {
+    const chunk = keys.slice(i, i + 500);
+    const chunkResults = await kvMGet<Sale>(chunk);
+    sales.push(...chunkResults.filter((sale): sale is Sale => sale !== null && sale !== undefined));
+  }
+  return sales;
+}
+
 export async function getSaleById(id: string): Promise<Sale | null> {
   const key = buildDataKey(ENTITY, id);
   return await kvGet<Sale>(key);

@@ -100,10 +100,41 @@ function SalesPageContent() {
   }, [setSelectedMonthKey]);
 
   // Load sales data & config
-  useEffect(() => {
-    loadSales();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  const loadSales = useCallback(async () => {
+    try {
+      const [mm, yy] = selectedMonthKey.split('-');
+      const monthNum = parseInt(mm, 10);
+      const yearNum = 2000 + parseInt(yy, 10);
+
+      // Fetch Full Detailed Sales (O(N) - BACKGROUND)
+      setIsLoading(true);
+      const [salesData, sitesData, ratesData, charactersData, financialData, linksData] = await Promise.all([
+        ClientAPI.getSales(monthNum, yearNum),
+        ClientAPI.getSites(),
+        ClientAPI.getFinancialConversionRates(),
+        ClientAPI.getCharacters(),
+        ClientAPI.getFinancialRecords(monthNum, yearNum),
+        ClientAPI.getAllLinks(),
+      ]);
+      setSales(salesData);
+      setFinancialRecords(financialData);
+      setSites(sitesData);
+      setCharacters(charactersData);
+      setLinks(linksData);
+      const safeRates = ratesData && typeof ratesData.colonesToUsd === 'number'
+        ? { ...DEFAULT_CURRENCY_EXCHANGE_RATES, ...ratesData }
+        : DEFAULT_CURRENCY_EXCHANGE_RATES;
+      setExchangeRates(safeRates);
+    } catch (error) {
+      console.error('Failed to load sales history:', error);
+    } finally {
+      setIsLoading(false);
+    }
   }, [selectedMonthKey]);
+
+  useEffect(() => {
+    void loadSales();
+  }, [loadSales]);
 
   // Filter sales based on selected criteria
   useEffect(() => {
@@ -126,41 +157,6 @@ function SalesPageContent() {
 
     setFilteredSales(filtered);
   }, [sales, selectedType, selectedStatus, selectedSite]);
-
-  const loadSales = async () => {
-    try {
-      const [mm, yy] = selectedMonthKey.split('-');
-      const monthNum = parseInt(mm, 10);
-      const yearNum = 2000 + parseInt(yy, 10);
-
-      // Fetch Full Detailed Sales (O(N) - BACKGROUND)
-      setIsLoading(true);
-      const [salesData, sitesData, ratesData, charactersData, financialData, linksData] = await Promise.all([
-        ClientAPI.getSales(
-          monthNum,
-          yearNum
-        ),
-        ClientAPI.getSites(),
-        ClientAPI.getFinancialConversionRates(),
-        ClientAPI.getCharacters(),
-        ClientAPI.getFinancialRecords(monthNum, yearNum),
-        ClientAPI.getAllLinks(),
-      ]);
-      setSales(salesData);
-      setFinancialRecords(financialData);
-      setSites(sitesData);
-      setCharacters(charactersData);
-      setLinks(linksData);
-      const safeRates = ratesData && typeof ratesData.colonesToUsd === 'number'
-        ? { ...DEFAULT_CURRENCY_EXCHANGE_RATES, ...ratesData }
-        : DEFAULT_CURRENCY_EXCHANGE_RATES;
-      setExchangeRates(safeRates);
-    } catch (error) {
-      console.error('Failed to load sales history:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   // A sale update affects two independent read models: the sales list and the
   // atomic monthly counters used by the summary cards. Refresh both together.

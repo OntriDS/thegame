@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,18 +33,11 @@ export default function PlayerCharacterSelectorModal({
 
   // Load characters when modal opens. If the authenticated user has a Player
   // Character, use it as the default recipient without requiring re-selection.
-  useEffect(() => {
-    if (open) {
-      loadCharacters();
-      setSelectedId(currentPlayerCharacterId || null);
-    }
-  }, [open, currentPlayerCharacterId, authUser?.characterId]);
-
-  const loadCharacters = async () => {
+  const loadCharacters = useCallback(async () => {
     try {
       setLoading(true);
       const { ClientAPI } = await import('@/lib/client-api');
-      const allCharacters = await ClientAPI.getCharacters();
+      const allCharacters = await ClientAPI.getCharacters('special');
       
       // Filter only characters with PLAYER role
       const playerCharacters = allCharacters.filter((c: Character) => 
@@ -65,7 +58,13 @@ export default function PlayerCharacterSelectorModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPlayerCharacterId, authUser?.characterId]);
+
+  useEffect(() => {
+    if (!open) return;
+    setSelectedId(currentPlayerCharacterId || null);
+    void loadCharacters();
+  }, [open, currentPlayerCharacterId, loadCharacters]);
 
   // Filter characters based on search term
   const filteredCharacters = characters.filter((c: Character) => 

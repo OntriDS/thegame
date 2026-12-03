@@ -362,7 +362,7 @@ export function DelegationMatrixTab() {
     }
   };
 
-  const calculateStatus = (task: MatrixTask) => {
+  const calculateStatus = React.useCallback((task: MatrixTask) => {
     let score = 100;
     const p = rules.statusPenalties as any;
     
@@ -386,7 +386,7 @@ export function DelegationMatrixTab() {
     }
     
     return Math.max(0, score);
-  };
+  }, [rules]);
 
   const getStatusColor = (score: number) => {
     if (score >= 90) return 'text-cyan-500 font-bold';
@@ -441,7 +441,7 @@ export function DelegationMatrixTab() {
     })
   );
 
-  const calculateDelegation = (task: MatrixTask, dps: number) => {
+  const calculateDelegation = React.useCallback((task: MatrixTask, dps: number) => {
     const getOwnerNames = (ownerString: string) => {
       if (!ownerString) return [];
       return ownerString.split(',').map(s => {
@@ -493,7 +493,7 @@ export function DelegationMatrixTab() {
       else text = hasMultipleIdeal ? 'Co-Delegate' : 'Delegate';
     }
     return { text, color: 'text-orange-500 font-bold' };
-  };
+  }, [characters, rules]);
 
   const getLegendText = (legendString: string, value: number) => {
     if (!legendString) return String(value);
@@ -575,7 +575,7 @@ export function DelegationMatrixTab() {
       if (aVal > bVal) return direction === 'asc' ? 1 : -1;
       return 0;
     });
-  }, [tasks, sortConfig, rules, characters, calculateDelegation, calculateStatus, getOwnerDisplay]);
+  }, [tasks, sortConfig, calculateDelegation, calculateStatus, getOwnerDisplay]);
 
   const renderSortIndicator = (key: string) => {
     if (sortConfig?.key === key) {

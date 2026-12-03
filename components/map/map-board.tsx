@@ -714,7 +714,7 @@ function MapMarkersLayer({
                       className="flex h-7 w-7 items-center justify-center rounded bg-slate-800"
                       style={{ border: `1px solid ${theme.baseColor}` }}
                     >
-                      <img src={theme.iconPath} alt={theme.label} className="h-4 w-4" />
+                      <Image src={theme.iconPath} alt={theme.label} width={16} height={16} className="h-4 w-4" />
                     </div>
                     <div>
                       <div className="font-semibold text-[13px] flex items-center gap-1">

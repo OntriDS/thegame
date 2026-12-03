@@ -319,7 +319,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
             "",
         };
       });
-    }, [lines, exchangeRate]);
+    }, [lines]);
 
     // Delete Confirmation State
     const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);

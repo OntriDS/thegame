@@ -43,6 +43,7 @@ import {
 import {
   upsertSale as repoUpsertSale,
   getAllSales as repoGetAllSales,
+  getSalesByIds as repoGetSalesByIds,
   getSaleById as repoGetSaleById,
   deleteSale as repoDeleteSale
 } from './repositories/sale.repo';
@@ -1647,6 +1648,12 @@ export async function getAllSales(): Promise<Sale[]> {
   const sales = await repoGetAllSales();
   const activeSales = sales.filter(sale => sale.status !== SaleStatus.COLLECTED).map(s => normalizeSale(s));
   return Promise.all(activeSales.map(hydrateSaleCompatibility));
+}
+
+/** Bulk-read Sales without per-Sale Link hydration for server-side projections. */
+export async function getSalesByIds(ids: string[]): Promise<Sale[]> {
+  const sales = await repoGetSalesByIds(ids);
+  return reviveDates(sales).map(sale => normalizeSale(sale));
 }
 
 /**
