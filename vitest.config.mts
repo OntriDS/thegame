@@ -18,6 +18,7 @@ export default defineConfig({
     include: [
       '../pixelbrain/tests/thegame-integrity/link-registry-audit.test.ts',
       '../pixelbrain/tests/thegame-integrity/kv-scan-pagination.test.ts',
+      '../pixelbrain/tests/thegame-middleware-edge/authorization-contract.test.ts',
       'tests/entity-test/task-entity-test-clean.ts',
       'tests/entity-test/task-entity-test-full.ts',
       'tests/entity-test/task-entity-test-full-done.ts',

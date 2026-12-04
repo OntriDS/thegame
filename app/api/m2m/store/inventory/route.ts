@@ -48,6 +48,10 @@ async function verifyM2MRequest(request: NextRequest): Promise<NextResponse | nu
   const token = authHeader.substring(7);
   const verification = await iamService.verifyM2MToken(token);
   if (!verification.valid) {
+    console.warn('[M2M Store Inventory] bearer rejected', {
+      requestId: request.headers.get('x-vercel-id') || request.headers.get('x-request-id') || undefined,
+      failureCode: verification.failureCode ?? 'JWT_VERIFICATION_FAILED',
+    });
     return NextResponse.json(
       { success: false, error: 'Invalid or expired M2M token' },
       { status: 401 },

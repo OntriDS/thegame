@@ -84,6 +84,8 @@ export interface M2MTokenVerification {
   valid: boolean;
   appId?: string;
   error?: string;
+  /** Safe diagnostic code for server logs; never include token data. */
+  failureCode?: string;
 }
 
 interface CreateAccountDTO {
@@ -771,7 +773,14 @@ export class IAMService {
   async verifyM2MToken(token: string): Promise<M2MTokenVerification> {
     const secret = process.env.ADMIN_SESSION_SECRET;
     if (!secret) {
-      return { valid: false, error: 'ADMIN_SESSION_SECRET not configured' };
+      console.error('[IAM] M2M JWT verification unavailable', {
+        failureCode: 'M2M_SIGNING_SECRET_MISSING',
+      });
+      return {
+        valid: false,
+        error: 'ADMIN_SESSION_SECRET not configured',
+        failureCode: 'M2M_SIGNING_SECRET_MISSING',
+      };
     }
 
     try {
@@ -792,8 +801,21 @@ export class IAMService {
 
       return { valid: true, appId };
     } catch (error) {
-      console.error('[IAM] M2M verification failed:', error);
-      return { valid: false, error: 'Invalid or expired M2M token' };
+      const details = error && typeof error === 'object'
+        ? error as { name?: unknown; code?: unknown; claim?: unknown }
+        : {};
+      const failureCode = [details.code, details.name].find(
+        (value): value is string => typeof value === 'string' && /^[A-Z0-9_]{1,80}$/.test(value),
+      ) ?? 'JWT_VERIFICATION_FAILED';
+      const claim = typeof details.claim === 'string' && ['iss', 'exp', 'nbf', 'iat', 'aud'].includes(details.claim)
+        ? details.claim
+        : undefined;
+      console.warn('[IAM] M2M JWT rejected', {
+        failureCode,
+        errorName: typeof details.name === 'string' ? details.name : 'UnknownError',
+        claim,
+      });
+      return { valid: false, error: 'Invalid or expired M2M token', failureCode };
     }
   }
 
