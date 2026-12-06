@@ -7,9 +7,28 @@ import { getAllLinks, getLinksFor } from '@/links/link-registry';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  if (!(await requireAdminOrM2MAuth(req))) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
+  const started = performance.now();
+  const traceId = /^[a-f0-9-]{16,64}$/i.test(req.headers.get('x-pixelbrain-trace-id') || '')
+    ? req.headers.get('x-pixelbrain-trace-id')!
+    : null;
+  const stages: Record<string, number> = {};
+  const measure = async <T,>(name: string, operation: () => Promise<T>): Promise<T> => {
+    const stageStart = performance.now();
+    try { return await operation(); }
+    finally { stages[name] = Math.round(performance.now() - stageStart); }
+  };
+  const respond = (body: unknown, status = 200) => {
+    const response = NextResponse.json(body, { status });
+    if (traceId) {
+      const handlerMs = Math.round(performance.now() - started);
+      response.headers.set('x-pixelbrain-trace-id', traceId);
+      response.headers.set('x-thegame-links-timing', JSON.stringify({ ...stages, handler: handlerMs }));
+      console.info(`[Links API timing] ${JSON.stringify({ trace_id: traceId, ...stages, handler: handlerMs, outcome: status })}`);
+    }
+    return response;
+  };
+  const authenticated = await measure('auth', () => requireAdminOrM2MAuth(req));
+  if (!authenticated) return respond({ error: 'Unauthorized' }, 401);
 
   try {
     const { searchParams } = new URL(req.url);
@@ -23,7 +42,7 @@ export async function GET(req: NextRequest) {
 
     if (entityType && entityId) {
       // Get links for specific entity
-      links = await getLinksFor({ type: entityType as any, id: entityId });
+      links = await getLinksFor({ type: entityType as any, id: entityId }, { measure });
     } else if (entityType && entityIds.length > 0) {
       // Batched read for entity projections; preserve getLinksFor semantics.
       const grouped = await Promise.all(entityIds.map((id) => getLinksFor({ type: entityType as any, id })));
@@ -34,10 +53,10 @@ export async function GET(req: NextRequest) {
       // Get all links
       links = await getAllLinks();
     }
-    return NextResponse.json(links);
+    return respond(links);
   } catch (error) {
     console.error('[Links API] Error fetching links:', error);
-    return NextResponse.json({ error: 'Failed to fetch links' }, { status: 500 });
+    return respond({ error: 'Failed to fetch links' }, 500);
   }
 }
 

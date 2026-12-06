@@ -117,11 +117,15 @@ export async function createLink(link: Link, options?: { skipValidation?: boolea
   return true; // Link was created
 }
 
-export async function getLinksFor(entity: { type: EntityType; id: string }): Promise<Link[]> {
-  const ids = await kvSMembers(buildLinksIndexKey(entity.type, entity.id));
+export async function getLinksFor(entity: { type: EntityType; id: string }, timing?: { measure?: <T>(name: string, operation: () => Promise<T>) => Promise<T> }): Promise<Link[]> {
+  const ids = timing?.measure
+    ? await timing.measure('links_smembers', () => kvSMembers(buildLinksIndexKey(entity.type, entity.id)))
+    : await kvSMembers(buildLinksIndexKey(entity.type, entity.id));
   if (!ids.length) return [];
   const keys = ids.map(buildLinkKey);
-  return mgetLinksByKeys(keys);
+  return timing?.measure
+    ? timing.measure('links_mget', () => mgetLinksByKeys(keys))
+    : mgetLinksByKeys(keys);
 }
 
 export async function removeLink(linkId: string): Promise<void> {
