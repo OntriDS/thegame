@@ -301,7 +301,7 @@ export async function POST(req: NextRequest) {
         : isRevertingFromTerminal
           ? undefined
           : requestedStatus === TaskStatus.COLLECTED
-          ? (existingTask?.lifecycle?.collectedAt || (existingTask?.lifecycle?.doneAt ? endOfMonthUTC(existingTask.lifecycle.doneAt) : getUTCNow()))
+          ? endOfMonthUTC(nextDoneAt || getUTCNow())
             : existingTask?.lifecycle?.collectedAt;
     const existingProgress = typeof existingTask?.progress === 'object'
       ? Number((existingTask.progress as { percentage?: unknown }).percentage ?? 0)
