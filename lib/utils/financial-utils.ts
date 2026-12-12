@@ -22,10 +22,10 @@ export function formatCurrency(amount: number, currency: string = "USD"): string
 // lib/utils/financial-utils.ts
 // Consolidated financial utilities following DRY principles
 
-import type { FinancialRecord, Sale, Money } from '@/types/entities';
+import type { FinancialRecord, Sale, SaleLine, Money } from '@/types/entities';
 import type { Station } from '@/types/type-aliases';
 import { BITCOIN_SATOSHIS_PER_BTC } from '@/lib/constants/financial-constants';
-import { FinancialStatus } from '@/types/enums';
+import { FinancialStatus, SaleStatus, SaleType } from '@/types/enums';
 
 /** Extract numeric value from a Money object or a legacy number. */
 export function extractMoneyValue(val: Money | number | undefined | null): number {
@@ -78,20 +78,26 @@ export function roundSaleTotals(sale: Sale): Sale {
   return { ...sale, totals: next };
 }
 
-/** Validate the commercial amounts carried by a Direct Sale. */
+/** Gross line value in the Sale's accounting currency. */
+export function getSaleLineGross(line: SaleLine): number {
+  return line.kind === 'service'
+    ? extractMoneyValue(line.revenue)
+    : extractMoneyValue(line.unitPrice) * (line.quantity || 0);
+}
+
+/** Validate line totals and settlement before a Sale is persisted. */
 export function getSaleFinancialConsistencyIssues(sale: Sale): string[] {
   const issues: string[] = [];
-  const lineSubtotal = (sale.lines || []).reduce((sum, line: any) => {
-    if (line.kind === 'service') return sum + extractMoneyValue(line.revenue);
-    if (line.kind === 'item') return sum + extractMoneyValue(line.unitPrice) * Number(line.quantity || 0);
-    return sum;
-  }, 0);
+  const lineSubtotal = (sale.lines || []).reduce((sum, line) => sum + getSaleLineGross(line), 0);
   const subtotal = extractMoneyValue(sale.totals?.subtotal);
   const discount = extractMoneyValue(sale.totals?.discountTotal);
   const tax = extractMoneyValue(sale.totals?.taxTotal);
   const totalRevenue = extractMoneyValue(sale.totals?.totalRevenue);
   const expectedTotal = lineSubtotal - discount + tax;
-  const close = (a: number, b: number) => Math.abs(a - b) <= 0.01;
+  const isBooth = sale.type === SaleType.BOOTH;
+  const close = (a: number, b: number) => isBooth
+    ? Math.abs(Math.round(a * 100) - Math.round(b * 100)) <= 1
+    : Math.abs(a - b) <= 0.01;
 
   if (!close(lineSubtotal, subtotal)) {
     issues.push(`subtotal ${subtotal} does not match line subtotal ${lineSubtotal}`);
@@ -100,10 +106,16 @@ export function getSaleFinancialConsistencyIssues(sale: Sale): string[] {
     issues.push(`totalRevenue ${totalRevenue} does not match subtotal - discount + tax ${expectedTotal}`);
   }
 
-  const isSettled = sale.status === 'charged' || sale.status === 'collected';
+  const isSettled = sale.status === SaleStatus.CHARGED || sale.status === SaleStatus.COLLECTED;
   const totalCurrency = (sale.totals?.totalRevenue as any)?.currency;
   const payments = sale.payments || [];
-  if (isSettled && payments.length > 0 && payments.every(payment => !totalCurrency || payment.amount.currency === totalCurrency)) {
+  if (isSettled && isBooth && payments.some(payment =>
+    payment.amount?.currency !== 'USD' || typeof payment.amount.minorUnits !== 'string' ||
+    !/^\d+$/.test(payment.amount.minorUnits))) {
+    issues.push('booth payments must use non-negative USD minor units');
+  } else if (isSettled && isBooth && totalRevenue > 0 && payments.length === 0) {
+    issues.push('a charged booth sale with revenue requires payments');
+  } else if (isSettled && payments.length > 0 && payments.every(payment => !totalCurrency || payment.amount.currency === totalCurrency)) {
     const paid = payments.reduce((sum, payment) => sum + extractMoneyValue(payment.amount), 0);
     if (!close(paid, totalRevenue)) {
       issues.push(`payments ${paid} do not match totalRevenue ${totalRevenue}`);

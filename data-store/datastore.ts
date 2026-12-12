@@ -1579,7 +1579,9 @@ export async function upsertSale(sale: Sale, options?: { skipWorkflowEffects?: b
       })(),
     })))
   );
-  if (['direct', 'network'].includes(String(normalizedSale.type).toLowerCase())) {
+  const normalizedSaleType = String(normalizedSale.type).toLowerCase();
+  if (normalizedSaleType === SaleType.DIRECT || normalizedSaleType === SaleType.NETWORK ||
+      (normalizedSaleType === SaleType.BOOTH && isSettledStatus)) {
     const consistencyIssues = getSaleFinancialConsistencyIssues(normalizedSale);
     if (consistencyIssues.length > 0) {
       throw new Error(`SALE_FINANCIAL_INCONSISTENCY: ${consistencyIssues.join('; ')}`);

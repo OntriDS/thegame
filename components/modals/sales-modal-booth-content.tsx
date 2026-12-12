@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import NumericInput from "@/components/ui/numeric-input";
-import { extractMoneyValue, toMoney } from "@/lib/utils/financial-utils";
+import { extractMoneyValue, getSaleLineGross, toMoney } from "@/lib/utils/financial-utils";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -845,6 +845,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         paymentBreakdown?: unknown;
       }) | undefined) || {};
       const boothCostUSD = boothCost > 0 ? boothCost / safeExchangeRate : 0;
+      const gross = toMoney(updatedLines.reduce((sum, line) => sum + getSaleLineGross(line), 0));
 
       // 4. Construct FULL Valid Sale Object
       // Using CHARGED as the standard 'Completed' status for sales
@@ -892,10 +893,10 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         lines: updatedLines,
         payments,
         totals: {
-          subtotal: toMoney(totals.grossSales / safeExchangeRate),
+          subtotal: gross,
           discountTotal: toMoney(0),
           taxTotal: toMoney(0),
-          totalRevenue: toMoney(totals.grossSales / safeExchangeRate),
+          totalRevenue: gross,
         },
 
         context: {

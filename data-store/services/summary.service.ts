@@ -9,6 +9,7 @@ import {
   cashflowCountableJungleCoins,
   cashflowCountableRevenue,
   extractMoneyValue,
+  getSaleLineGross,
 } from '@/lib/utils/financial-utils';
 
 export class SummaryService {
@@ -236,11 +237,7 @@ export class SummaryService {
                         line.description?.includes('[Partner:');
       
       if (!isPartner) {
-        // Fallbacks for older lines before settlement schema
-        const lineRev = (line as any).settlement?.totalUSD 
-          || extractMoneyValue((line as any).revenue) 
-          || (extractMoneyValue((line as any).unitPrice) * ((line as any).quantity || 1));
-        myGross += lineRev;
+        myGross += getSaleLineGross(line);
       }
     }
     return myGross;
@@ -346,7 +343,7 @@ export class SummaryService {
       revenue: financials.reduce((sum, f) => sum + cashflowCountableRevenue(f), 0),
       costs: financials.reduce((sum, f) => sum + cashflowCountableCost(f), 0),
       profit: 0,
-      salesRevenue: countableSales.reduce((sum, s) => sum + extractMoneyValue(s.totals.totalRevenue), 0),
+      salesRevenue: countableSales.reduce((sum, s) => sum + this.extractSaleBusinessRevenue(s), 0),
       salesVolume: countableSales.length,
       itemsSold: this.sumPhysicalUnitsFromSales(countableSales),
       taskCount: countableTasks.length,
