@@ -32,9 +32,11 @@ export async function POST(req: NextRequest) {
     if (!claim) return NextResponse.json({ error: 'Booth submission is already claimed. Reconcile by Sale ID.', saleId }, { status: 409 });
     try {
       const now = new Date();
+      const chargedAt = now.toISOString();
       const sale = await upsertSale({
         ...command, id: saleId, schemaVersion: EntitySchemaVersion.V1, version: 0, createdAt: now, updatedAt: now,
-      } as Parameters<typeof upsertSale>[0]);
+        lifecycle: { chargedAt, doneAt: chargedAt },
+      });
       await resolveEffectClaim({
         idempotencyKey, leaseToken: claim.leaseToken, status: EffectClaimStatus.COMPLETED,
         resultRef: { type: EntityType.SALE, id: saleId },
