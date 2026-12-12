@@ -19,6 +19,7 @@ export default defineConfig({
       '../pixelbrain/tests/thegame-integrity/link-registry-audit.test.ts',
       '../pixelbrain/tests/thegame-integrity/kv-scan-pagination.test.ts',
       '../pixelbrain/tests/booth-sales/create-and-reconcile.test.ts',
+      '../pixelbrain/tests/booth-sales/native-capture.test.ts',
       '../pixelbrain/tests/thegame-middleware-edge/authorization-contract.test.ts',
       'tests/entity-test/task-entity-test-clean.ts',
       'tests/entity-test/task-entity-test-full.ts',
