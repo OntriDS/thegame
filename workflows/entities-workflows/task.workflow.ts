@@ -2,6 +2,7 @@
 // workflows/entities-workflows/task.workflow.ts
 // Task-specific workflow with state vs descriptive field detection
 
+import { randomUUID } from 'crypto';
 import { CharacterRole, EntityType, LogEventType, TaskStatus, TaskType, ItemStatus, WorkflowStatus, EffectClaimStatus } from '@/types/enums';
 import type { CustomerCounterpartyRole, Task, WorkflowExecutionV1 } from '@/types/entities';
 import { executeWorkflow } from '../coordinator';
@@ -327,7 +328,9 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
     taskForCounterparty = outputsTask;
   }
 
-  // Log DONE event - either when status changes to Done OR when creating a task that's already Done
+  // Log DONE once on a new successful-completion transition. Completion effects
+  // run independently below for every terminal task write so missing effects
+  // can be reconciled by a later save.
   const outputsDoneAt = getTaskDoneAt(outputsTask);
   if (outputsTask.status === TaskStatus.DONE && outputsDoneAt) {
     // Use prior *status*, not doneAt: instances spawned from a completed template could carry a stray
@@ -342,36 +345,34 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
         taskType: outputsTask.type,
         station: outputsTask.station
       }, outputsDoneAt);
-
-      // --- Workflow Coordinator ---
-      const execution: WorkflowExecutionV1 = {
-        workflowId: `task-done-${outputsTask.id}-${new Date(outputsDoneAt).getTime()}`,
-        workflowType: 'task-completion',
-        rootCommandId: `cmd-done-${outputsTask.id}`,
-        state: WorkflowStatus.RUNNING,
-        revision: 0,
-        currentStep: 'init',
-        completedSteps: [],
-        stepOutcomes: {},
-        attempts: 0,
-        createdAt: getUTCNow(),
-        updatedAt: getUTCNow()
-      };
-      
-      // Completion effects are part of the Task command outcome. Await the
-      // coordinator so Item creation and point staging cannot be abandoned
-      // when the request finishes.
-      await executeWorkflow(execution);
     }
   }
 
-  const statusBecameCollected =
-    outputsTask.status === TaskStatus.COLLECTED &&
-    (!previousTask || previousTask.status !== TaskStatus.COLLECTED);
-  const flagBecameCollected =
-    false /* legacy removed */;
+  const isCompletionStatus =
+    outputsTask.status === TaskStatus.DONE || outputsTask.status === TaskStatus.COLLECTED;
+  if (isCompletionStatus) {
+    const now = getUTCNow();
+    const execution: WorkflowExecutionV1 = {
+      workflowId: `task-completion-${outputsTask.id}-${randomUUID()}`,
+      workflowType: 'task-completion',
+      rootCommandId: `cmd-done-${outputsTask.id}`,
+      state: WorkflowStatus.RUNNING,
+      revision: 0,
+      currentStep: 'init',
+      completedSteps: [],
+      stepOutcomes: {},
+      attempts: 0,
+      createdAt: now,
+      updatedAt: now
+    };
 
-  if (outputsTask.status !== TaskStatus.FAILED && (statusBecameCollected || flagBecameCollected)) {
+    // Process-manager effects are independently idempotent. Running them for
+    // every terminal save covers direct-to-collected writes, terminal-to-
+    // terminal transitions, and retries after a partial completion.
+    await executeWorkflow(execution);
+  }
+
+  if (outputsTask.status === TaskStatus.COLLECTED) {
     let collectedAtRaw = getTaskCollectedAt(outputsTask);
     if (collectedAtRaw) {
       const collectedAtCandidate = collectedAtRaw instanceof Date ? collectedAtRaw : new Date(collectedAtRaw);
@@ -404,22 +405,37 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
     }
 
     const pointsRewardedEffectKey = EffectKeys.sideEffect('task', outputsTask.id, 'pointsRewarded');
-    const collectClaim = await acquireEffectClaim({ idempotencyKey: pointsRewardedEffectKey, ownerId: `task-workflow-${task.id}`, commandId: `collect-${task.id}`, leaseSeconds: 60 });
+    const rewardAlreadyCompleted = await isEffectCompleted(pointsRewardedEffectKey);
+    const collectClaim = rewardAlreadyCompleted
+      ? null
+      : await acquireEffectClaim({ idempotencyKey: pointsRewardedEffectKey, ownerId: `task-collect-${task.id}-${randomUUID()}`, commandId: `collect-${task.id}`, leaseSeconds: 60 });
 
     if (collectClaim) {
-      await appendEntityLog(EntityType.TASK, outputsTask.id, LogEventType.COLLECTED, {
-        name: getSafeTaskNameForLogging(outputsTask),
-        taskType: outputsTask.type,
-        station: outputsTask.station,
-      }, collectedAt);
+      if (!(await taskHasLifecycleEvent(outputsTask.id, 'collected'))) {
+        await appendEntityLog(EntityType.TASK, outputsTask.id, LogEventType.COLLECTED, {
+          name: getSafeTaskNameForLogging(outputsTask),
+          taskType: outputsTask.type,
+          station: outputsTask.station,
+        }, collectedAt);
+      }
 
       if (outputsTask.context?.rewardIntent?.points) {
         const playerId = await resolveTaskOwnerPlayerId(outputsTask);
-        if (!playerId) throw new Error(`Cannot vest Task points: owner has no Player (${outputsTask.id})`);
-        await rewardPointsToPlayer(playerId, outputsTask.context?.rewardIntent?.points, outputsTask.id, EntityType.TASK, collectedAt);
+        if (!playerId) {
+          console.warn(`[onTaskUpsert] Cannot vest Task points yet; owner Player is unresolved (${outputsTask.id}). The vesting effect remains retryable.`);
+          await resolveEffectClaim({
+            idempotencyKey: pointsRewardedEffectKey,
+            leaseToken: collectClaim.leaseToken,
+            status: EffectClaimStatus.FAILED_RETRYABLE,
+            errorCode: 'TASK_OWNER_PLAYER_UNRESOLVED',
+          });
+        } else {
+          await rewardPointsToPlayer(playerId, outputsTask.context?.rewardIntent?.points, outputsTask.id, EntityType.TASK, collectedAt);
+          await resolveEffectClaim({ idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken, status: EffectClaimStatus.COMPLETED });
+        }
+      } else {
+        await resolveEffectClaim({ idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken, status: EffectClaimStatus.COMPLETED });
       }
-
-      await resolveEffectClaim({ idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken, status: EffectClaimStatus.COMPLETED });
 
       await cascadeCollectionToChildren(taskForCounterparty, collectedAt);
     }

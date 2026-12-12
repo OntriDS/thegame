@@ -11,6 +11,7 @@ import type { Character } from '@/types/entities';
 import { getLinksFor } from '@/links/link-registry';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { extractMoneyValue } from '@/lib/utils/financial-utils';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 export const dynamic = 'force-dynamic';
 
@@ -321,6 +322,8 @@ export async function POST(req: NextRequest) {
       : [CharacterRole.FOUNDER];
     const normalizedIncomingRoles = parseCharacterRoles(body.roles, 'Incoming');
     const existingCharacter = body.id ? await getCharacterById(body.id) : null;
+    const nameError = entityNameValidationError(body.name, existingCharacter?.name, !existingCharacter);
+    if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
     const existingRoles = parseCharacterRoles(existingCharacter?.roles, 'Existing');
 
     const addedRoles = normalizedIncomingRoles.filter((role) => !existingRoles.includes(role));

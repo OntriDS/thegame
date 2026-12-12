@@ -9,6 +9,7 @@ import { appendEntityLog } from '@/workflows/entities-logging';
 import { FrequencyConfig } from '@/components/ui/frequency-calendar';
 import { v4 as uuid } from 'uuid';
 import { formatDayMonth, formatDayMonthYear } from '@/lib/utils/date-display-utils';;
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 import { ORDER_INCREMENT } from '@/lib/constants/app-constants';
 import { isTaskHistoryTerminal } from '@/lib/utils/task-active-utils';
 import { toRecurrentUTC, fromRecurrentUTC, getNextWeekdayFromDate, addDaysUTC, addWeeksUTC, addMonthsUTC, getUTCCivilDayStartMs, utcCalendarDayKey } from '@/lib/utils/utc-utils';;
@@ -18,6 +19,13 @@ const getTaskDueDate = (task: Task) => task.type !== TaskType.RECURRENT_GROUP ? 
 const getTaskScheduledStart = (task: Task) => task.type !== TaskType.RECURRENT_GROUP ? (task as any).schedule?.scheduledStart : undefined;
 const getTaskScheduledEnd = (task: Task) => task.type !== TaskType.RECURRENT_GROUP ? (task as any).schedule?.scheduledEnd : undefined;
 const getTaskFrequencyConfig = (task: Task) => task.context?.recurrence?.frequencyConfig;
+const ENGLISH_MONTH_ABBREVIATIONS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
+const formatRecurrentInstanceDateTag = (date: Date, frequencyConfig?: FrequencyConfig) => {
+  if (frequencyConfig?.type === RecurrentFrequency.MONTHLY) {
+    return `${ENGLISH_MONTH_ABBREVIATIONS[date.getUTCMonth()]}-${String(date.getUTCFullYear()).slice(-2)}`;
+  }
+  return formatDayMonthYear(date);
+};
 const getTaskLastSpawnedDate = (task: Task) => task.context?.recurrence?.lastSpawnedDate;
 const getTaskRecurrenceStart = (task: Task) => task.context?.recurrence?.recurrenceStart;
 const getTaskRecurrenceEnd = (task: Task) => task.context?.recurrence?.recurrenceEnd;
@@ -242,12 +250,12 @@ export async function spawnNextRecurrentInstance(
   }
 
   // 7. Spawn the instance
-  const formattedDate = formatDayMonthYear(nextDateLocal);
+  const formattedDate = formatRecurrentInstanceDateTag(nextDateLocal, frequencyConfig);
   const refs = await getTemplateLinkReferences(template);
   const instance: Task = {
     ...getCanonicalSpawnBase(template),
     id: uuid(),
-    name: `${template.name} \u2022 ${formattedDate}`,
+    name: toKebabEntityName(`${template.name}-${formattedDate}`),
     type: TaskType.RECURRENT_INSTANCE,
     schedule: {
       dueDate: toRecurrentUTC(nextDateLocal),
@@ -414,13 +422,12 @@ export function spawnRecurrentInstance(
   template: Task,
   dueDate: Date
 ): Task {
-  const formattedDate = formatDayMonthYear(dueDate);
-  const separator = ' \u2022 ';
+  const formattedDate = formatRecurrentInstanceDateTag(dueDate, getTaskFrequencyConfig(template));
   const instanceOrder = dueDate.getTime();
   return {
     ...getCanonicalSpawnBase(template),
     id: uuid(),
-    name: `${template.name}${separator}${formattedDate}`,
+    name: toKebabEntityName(`${template.name}-${formattedDate}`),
     type: TaskType.RECURRENT_INSTANCE,
     schedule: { dueDate: toRecurrentUTC(dueDate) },
     parentId: template.id, // Instance points to its template

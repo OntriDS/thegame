@@ -5,6 +5,7 @@ import { v4 as uuid } from 'uuid';
 import type { FinancialRecordCommandInputV1 } from '@/types/entities';
 import { getAllFinancials, getFinancialById, upsertFinancial, getFinancialsForMonth } from '@/data-store/datastore';
 import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 // Force dynamic rendering - this route accesses cookies
 export const dynamic = 'force-dynamic';
@@ -46,6 +47,8 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as FinancialRecordCommandInputV1;
     const existing = body.id ? await getFinancialById(body.id) : undefined;
+    const nameError = entityNameValidationError(body.name, existing?.name, !existing);
+    if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
     const createdAt = existing?.createdAt
       ? new Date(existing.createdAt)
       : body.createdAt

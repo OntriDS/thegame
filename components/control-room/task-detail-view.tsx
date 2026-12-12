@@ -293,7 +293,7 @@ export default function TaskDetailView({ node, onEditTask, onTaskUpdate, allTask
     const prefillId = crypto.randomUUID();
     const prefill = {
       id: prefillId,
-      name: `${parent.name} • Template`,
+      name: `${parent.name}-template`,
       description: parent.description || '',
       type: TaskType.RECURRENT_TEMPLATE,
       status: TaskStatus.CREATED,
@@ -360,8 +360,8 @@ export default function TaskDetailView({ node, onEditTask, onTaskUpdate, allTask
     const prefillId = crypto.randomUUID();
     const prefill: Task = {
       id: prefillId,
-      name: taskType === TaskType.MILESTONE ? `${parent.name} • Milestone` :
-        taskType === TaskType.GOAL ? `${parent.name} • Goal` : 'New Task',
+      name: taskType === TaskType.MILESTONE ? `${parent.name}-milestone` :
+        taskType === TaskType.GOAL ? `${parent.name}-goal` : 'new-task',
       description: '',
       type: taskType,
       status: TaskStatus.CREATED,

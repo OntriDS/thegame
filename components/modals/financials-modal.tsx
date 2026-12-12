@@ -44,7 +44,7 @@ import { getCollectionLabel } from '@/lib/constants/collection-labels';
 // Side effects handled by parent component via API calls
 import { v4 as uuid } from 'uuid';
 import { PRICE_STEP, QUANTITY_STEP, J$_TO_USD_RATE } from '@/lib/constants/app-constants';
-import { formatMonthYear } from '@/lib/utils/date-display-utils';;
+import { buildFinancialPeriodName } from '@/lib/utils/financial-name-utils';
 import { ItemStatus } from '@/types/enums';
 import { getItemStatusLabel } from '@/lib/constants/status-display-labels';
 import { getZIndexClass } from '@/lib/utils/z-index-utils';
@@ -551,7 +551,7 @@ export default function FinancialsModal({ record, year, month, open, onOpenChang
       id: recordId,
       schemaVersion: 1,
       version: record?.version ?? 0,
-      name: formData.name || `${formData.station} - ${formatMonthYear(new Date(formData.year, formData.month - 1))}`,
+      name: formData.name || buildFinancialPeriodName(formData.station, formData.year, formData.month),
       ...(formData.description?.trim() ? { description: formData.description.trim() } : {}),
       createdAt: record?.createdAt || new Date(),
       updatedAt: new Date(),

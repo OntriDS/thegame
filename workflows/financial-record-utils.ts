@@ -26,6 +26,7 @@ import type { Station } from '@/types/type-aliases';
 
 import { BITCOIN_SATOSHIS_PER_BTC } from '@/lib/constants/financial-constants';
 import { buildFinrecTitleFromSaleParts, resolveCanonicalSaleTimelineDate } from '@/lib/utils/sale-auto-name-utils';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
 import { getTaskCounterpartyId, getTaskCounterpartyRole } from '@/workflows/task-counterparty-resolution';
@@ -183,7 +184,7 @@ export async function createFinancialRecordFromTask(task: Task): Promise<Financi
       id: `finrec-${task.id}`,
       schemaVersion: EntitySchemaVersion.V1,
       version: 0,
-      name: task.name,
+      name: toKebabEntityName(task.name),
       description: `Financial record from task: ${task.name}`,
       year: dateToUse.getFullYear(),
       month: dateToUse.getMonth() + 1,
@@ -276,7 +277,7 @@ export async function updateFinancialRecordFromTask(task: Task, previousTask: Ta
     // Update the financial record with new task data
     const updatedFinrec = withFinancialRelations({
       ...existingFinrec,
-      name: task.name,
+      name: previousTask.name !== task.name ? toKebabEntityName(task.name) : existingFinrec.name,
       description: `Financial record from task: ${task.name}`,
       cost: toMoney(getTaskMoneyValue(task, 'costIntent')),
       revenue: toMoney(getTaskMoneyValue(task, 'revenueIntent')),
@@ -744,7 +745,7 @@ export async function createFinancialRecordFromBoothSale(sale: Sale): Promise<vo
     const split = await calculateBoothFinancials(sale);
     const derived = await resolveSaleDerivedFinrecFields(sale);
     const boothTitleBase = composeSaleSourcedFinrecName(sale, derived.siteLabel, split.date);
-    const partnerPayoutRecordName = `${boothTitleBase} • partner`;
+    const partnerPayoutRecordName = `${boothTitleBase}-partner`;
     const payoutCounterpartyId = split.targetEntityId || null;
 
     // [IDEMPOTENCY CHECK] Load existing records linked to this sale
@@ -923,7 +924,7 @@ export async function createFinancialRecordFromPointsExchange(
 
     const newFinrec: FinancialRecord = {
       id: `finrec-exchange-${playerId}-${Date.now()}`,
-      name: `Points Exchange: ${pointsExchanged.xp + pointsExchanged.rp + pointsExchanged.fp + pointsExchanged.hp} points`,
+      name: toKebabEntityName(`points-exchange-${pointsExchanged.xp + pointsExchanged.rp + pointsExchanged.fp + pointsExchanged.hp}-points`),
       description: `Points exchanged for J$: XP=${pointsExchanged.xp}, RP=${pointsExchanged.rp}, FP=${pointsExchanged.fp}, HP=${pointsExchanged.hp} → ${j$Received} J$`,
       year: currentDate.getFullYear(),
       month: currentDate.getMonth() + 1,
@@ -1026,7 +1027,7 @@ export async function createFinancialRecordFromJ$CashOut(
     // Create personal FinancialRecord (J$ deduction)
     const personalFinrec: FinancialRecord = {
       id: `finrec-cashout-personal-${playerId}-${Date.now()}`,
-      name: `J$ Cash-Out: ${j$Sold} J$ → ${cashOutType}`,
+      name: toKebabEntityName(`j-cash-out-${j$Sold}-${cashOutType}`),
       description: `J$ cashed out for ${cashOutType}: ${j$Sold} J$ → ${amountLabel}`,
       year: currentDate.getFullYear(),
       month: currentDate.getMonth() + 1,
@@ -1047,7 +1048,7 @@ export async function createFinancialRecordFromJ$CashOut(
     // Create company FinancialRecord (J$ buyback with cost)
     const companyFinrec: FinancialRecord = {
       id: `finrec-cashout-company-${playerId}-${Date.now()}`,
-      name: `J$ Buyback: ${j$Sold} J$ from Player`,
+      name: toKebabEntityName(`j-buyback-${j$Sold}-from-player`),
       description: `Company bought back ${j$Sold} J$ from player for ${amountLabel}`,
       year: currentDate.getFullYear(),
       month: currentDate.getMonth() + 1,

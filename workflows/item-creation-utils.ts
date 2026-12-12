@@ -13,6 +13,7 @@ import { getTaskCounterpartyId } from '@/workflows/task-counterparty-resolution'
 import { getItemCharacterId } from '@/lib/item-character-id';
 import { getFinancialCounterpartyId } from '@/lib/financial-record-counterparty-id';
 import { extractMoneyValue, toMoney } from '@/lib/utils/financial-utils';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 import { makeLink } from '@/links/links-workflows';
 import { createLink } from '@/links/link-registry';
 import { getTaskCollectedAt, getTaskDoneAt } from '@/lib/utils/task-lifecycle-utils';
@@ -129,7 +130,7 @@ export async function createItemFromTask(task: Task): Promise<Item | null> {
       id: `item-${task.id}-${Date.now()}`, // More predictable ID based on task ID
       schemaVersion: EntitySchemaVersion.V1,
       version: 0,
-      name: outputItemName || `${outputItemType} from ${task.name}`,
+      name: toKebabEntityName(outputItemName || `${outputItemType} from ${task.name}`),
       description: `Created from task: ${task.name}`,
       type: outputItemType as ItemType,
       subItemType: outputItemSubType as any,
@@ -270,7 +271,7 @@ export async function createItemFromRecord(record: FinancialRecordRuntime): Prom
       id: `item-${record.id}-${Date.now()}`, // More predictable ID based on record ID
       schemaVersion: EntitySchemaVersion.V1,
       version: 0,
-      name: outputItemName || `${outputItemType} from ${record.name}`,
+      name: toKebabEntityName(outputItemName || `${outputItemType} from ${record.name}`),
       description: `Created from record: ${record.name}`,
       type: outputItemType as ItemType,
       subItemType: outputItemSubType as any,

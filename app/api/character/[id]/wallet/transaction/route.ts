@@ -8,6 +8,7 @@ import { FinancialRecord } from '@/types/entities';
 import { AdminStation } from '@/lib/storage/taxonomy';
 
 import { toMoney } from '@/lib/utils/financial-utils';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 // POST /api/character/[id]/wallet/transaction
 // Body: { type: 'transfer' | 'exchange', amount: number, note?: string }
@@ -35,7 +36,7 @@ export async function POST(
         if (type === 'transfer') {
             finRecord = {
                 id: `finrec-transfer-${characterId}-${Date.now()}`,
-                name: `Transfer from HQ`,
+                name: 'transfer-from-hq',
                 description: note || `Manual transfer of ${amount} J$ to ${character.name}`,
                 year: currentDate.getFullYear(),
                 month: currentDate.getMonth() + 1,
@@ -54,7 +55,7 @@ export async function POST(
             // Exchange OUT (Spend)
             finRecord = {
                 id: `finrec-exchange-${characterId}-${Date.now()}`,
-                name: `Exchange by ${character.name}`,
+                name: toKebabEntityName(`exchange-by-${character.name}`),
                 description: note || `Exchanged ${amount} J$`,
                 year: currentDate.getFullYear(),
                 month: currentDate.getMonth() + 1,

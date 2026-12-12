@@ -2,8 +2,7 @@ import { SaleType } from '@/types/enums';
 import type { Site } from '@/types/entities';
 import { getSiteNameFromId } from '@/lib/utils/site-options-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';;
-
-const TITLE_SEP = ' • ';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 export type SaleTimelineFields = {
   doneAt?: Date | string | null;
@@ -75,8 +74,8 @@ export function coerceSaleTypeForAutoName(input: SaleType | string | undefined |
 }
 
 /**
- * Sale-sourced financial primary title (server): matches list-sale pattern using a resolved site label.
- * `[Type] • [Site] • [DD-MM-YY]` — omits site segment when label empty.
+ * Sale-sourced financial primary title (server): kebab-case type, resolved site label, and date.
+ * Omits the site segment when the label is empty.
  */
 export function buildFinrecTitleFromSaleParts(
   saleType: SaleType | string | undefined | null,
@@ -87,13 +86,12 @@ export function buildFinrecTitleFromSaleParts(
   const site = (siteDisplayName ?? '').trim();
   const dateLabel = formatSaleAutoDateDDMMYY(at);
   const parts = [typeLabel, site, dateLabel].filter((p) => p.length > 0);
-  return parts.join(TITLE_SEP);
+  return toKebabEntityName(parts.join(' '));
 }
 
 /**
- * Standard sale list title: `[Type] • [Site display name] • [DD-MM-YY]`
- * If there is no site, omit that segment entirely (e.g. `Booth Sale • 27-02-26`).
- * When site is set, label resolves via catalog (falls back to stored id if unknown).
+ * Standard sale name: kebab-case type, site display name, and DD-MM-YY.
+ * If there is no site, omit that segment. When site is set, label resolves via catalog (falls back to stored id if unknown).
  */
 export function buildAutoSaleName(type: SaleType, siteId: string, saleDate: Date, sites: Site[]): string {
   const typeLabel = getSaleTypeLabelForAutoName(type);
@@ -101,5 +99,5 @@ export function buildAutoSaleName(type: SaleType, siteId: string, saleDate: Date
   const siteLabel = rawSite ? getSiteNameFromId(rawSite, sites).trim() : '';
   const dateLabel = formatSaleAutoDateDDMMYY(saleDate);
   const parts = [typeLabel, siteLabel, dateLabel].filter((p) => p.length > 0);
-  return parts.join(TITLE_SEP);
+  return toKebabEntityName(parts.join(' '));
 }

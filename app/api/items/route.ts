@@ -2,7 +2,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { v4 as uuid } from 'uuid';
 import type { Item } from '@/types/entities';
-import { getAllItems, getItemsByType, upsertItem, bulkUpsertItems, getItemsForMonth, getActiveItems, getLegacyItems, getItemsByCharacterId } from '@/data-store/datastore';
+import { getAllItems, getItemById, getItemsByType, upsertItem, bulkUpsertItems, getItemsForMonth, getActiveItems, getLegacyItems, getItemsByCharacterId } from '@/data-store/datastore';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
 import { ItemStatus } from '@/types/enums';
@@ -10,6 +10,7 @@ import { EntitySchemaVersion } from '@/types/enums';
 import { isSoldStatus } from '@/lib/utils/status-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';;
 import { extractMoneyValue, toMoney } from '@/lib/utils/financial-utils';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 // Force dynamic rendering - this route accesses cookies
 export const dynamic = 'force-dynamic';
@@ -209,6 +210,13 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+
+    for (const rawItem of Array.isArray(body) ? body : [body]) {
+      const existingItem = rawItem?.id ? await getItemById(rawItem.id) : null;
+      const candidateName = rawItem?.name ?? existingItem?.name ?? 'unnamed-item';
+      const nameError = entityNameValidationError(candidateName, existingItem?.name, !existingItem);
+      if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
+    }
     
     const normalizeCharacterId = (value: unknown): string | null => {
       if (typeof value !== 'string') return null;
@@ -230,7 +238,7 @@ export async function POST(req: NextRequest) {
         id: rawItem.id || uuid(),
         schemaVersion: EntitySchemaVersion.V1,
         version: Number.isFinite(rawItem.version) ? rawItem.version : 0,
-        name: String(rawItem.name || 'Unnamed Item'),
+        name: String(rawItem.name || 'unnamed-item'),
         description: rawItem.description || undefined,
         createdAt: rawItem.createdAt ? new Date(rawItem.createdAt) : now,
         updatedAt: now,

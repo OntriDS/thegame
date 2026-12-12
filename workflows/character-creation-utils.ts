@@ -10,6 +10,7 @@ import { upsertCharacter } from '@/data-store/datastore';
 import { acquireEffectClaim, resolveEffectClaim, deleteEffectClaim, deleteEffectClaimsByPrefix } from '@/lib/domain/effects/effect-claim-store';
 import { EffectClaimStatus } from '@/types/enums';
 import { EffectKeys } from '@/data-store/keys';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 import { getTaskCounterpartyRole } from '@/workflows/task-counterparty-resolution';
 import { getFinancialCounterpartyRole } from '@/lib/financial-record-counterparty-id';
 
@@ -46,7 +47,7 @@ export async function createCharacterFromEntity(
     
     const newCharacter: Character = {
       id: `character-${getUTCNow().getTime()}-${Math.random().toString(36).substr(2, 9)}`,
-      name: newCustomerName.trim(),
+      name: toKebabEntityName(newCustomerName),
       description: `${customerRole} character created from ${entityType}: ${entityName}`,
       roles: [customerRole],
       qualifications: [],

@@ -3,11 +3,12 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { v4 as uuid } from 'uuid';
 import type { Sale } from '@/types/entities';
-import { getAllSales, upsertSale, getSalesForMonth } from '@/data-store/datastore';
+import { getAllSales, getSaleById, upsertSale, getSalesForMonth } from '@/data-store/datastore';
 import { requireAdminOrM2MAuth, requireAdminAuth } from '@/lib/api-auth';
 // UTC STANDARDIZATION: Using new UTC utilities
 import { getUTCNow, startOfDayUTC } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 // Force dynamic rendering - this route accesses cookies
 export const dynamic = 'force-dynamic';
@@ -54,6 +55,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = (await req.json()) as Sale & { customerId?: unknown; __saleRelations?: any };
+    const existingSale = body.id ? await getSaleById(body.id) : undefined;
+    const nameError = entityNameValidationError(body.name, existingSale?.name, !existingSale);
+    if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
     
     // Strict schema enforcement: new records must not persist legacy link fields directly on the root entity.
     const legacyKeys = ['ownerId', 'characterId', 'siteId', 'targetSiteId', 'partnerId'];

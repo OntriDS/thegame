@@ -3,8 +3,9 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { v4 as uuid } from 'uuid';
 import type { Site } from '@/types/entities';
-import { getAllSites, upsertSite, getSitesBySettlement, getSitesByRadius } from '@/data-store/datastore';
+import { getAllSites, getSiteById, upsertSite, getSitesBySettlement, getSitesByRadius } from '@/data-store/datastore';
 import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 // Force dynamic rendering - this route accesses cookies
 export const dynamic = 'force-dynamic';
@@ -44,6 +45,9 @@ export async function POST(req: NextRequest) {
   
   try {
     const body = (await req.json()) as Site;
+    const existingSite = body.id ? await getSiteById(body.id) : undefined;
+    const nameError = entityNameValidationError(body.name, existingSite?.name, !existingSite);
+    if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
     const { links: _dropEmbeddedLinks, ...bodyRest } = body;
     const site = {
       ...bodyRest,

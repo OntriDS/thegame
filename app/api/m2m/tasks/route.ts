@@ -9,6 +9,7 @@ import type { Task, TaskTimestampCommandInputV1, Link } from '@/types/entities';
 import { getUTCNow, endOfMonthUTC } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
 import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 /**
  * M2M Tasks API Endpoint
@@ -254,6 +255,9 @@ export async function PATCH(request: NextRequest) {
         { status: 404 },
       );
     }
+
+    const nameError = entityNameValidationError(name, task.name);
+    if (nameError) return NextResponse.json({ success: false, error: nameError }, { status: 400 });
 
     // Templates cannot be edited directly (except maybe status, but user says templates are not suppose to be editable)
     if (task.type === TaskType.RECURRENT_TEMPLATE && (name || description || cost || revenue || priority || ownerId)) {

@@ -27,6 +27,18 @@ export async function resolveTaskOwnerPlayerId(task: Task): Promise<string | nul
   );
   if (playerLink?.target.id) return playerLink.target.id;
 
+  // Older persisted data may still contain the legacy reverse direction. The
+  // registry indexes links from both endpoints, so resolve that relationship
+  // here while keeping CHARACTER_PLAYER as the canonical direction for writes.
+  const legacyPlayerLink = characterPlayerLinks.find(link =>
+    link.linkType === LinkType.PLAYER_CHARACTER &&
+    link.source.type === EntityType.PLAYER &&
+    link.target.type === EntityType.CHARACTER &&
+    link.target.id === ownerCharacterId &&
+    Boolean(link.source.id)
+  );
+  if (legacyPlayerLink?.source.id) return legacyPlayerLink.source.id;
+
   const ownerCharacter = await getCharacterById(ownerCharacterId);
   // Read-only migration fallback for legacy Characters not linked yet.
   return ownerCharacter?.playerId || null;

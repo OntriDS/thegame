@@ -11,6 +11,7 @@ import { toMoney } from '@/lib/utils/financial-utils';
 import { getItemById } from '@/data-store/repositories/item.repo';
 import { getStorePromotionById, getStorePromotions } from '@/data-store/repositories/store-promotion.repo';
 import { ItemStatus } from '@/types/enums';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 type CreateOrderRequest = {
   orderId?: string;
@@ -220,7 +221,7 @@ export async function POST(request: NextRequest) {
     const onlineSaleContext = normalizeCheckoutCharges(body.checkoutCharges);
     const sale: Sale = {
       id: orderId,
-      name: `Ecosystem Order ${orderId}`,
+      name: toKebabEntityName(`ecosystem-order-${orderId}`),
       createdAt: now,
       updatedAt: now,
       description: `Order created by M2M from Akiles Ecosystem`,

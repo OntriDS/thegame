@@ -12,6 +12,7 @@ import { getLinksFor } from '@/links/link-registry';
 import { EntityType, LinkType } from '@/types/enums';
 import { iamService } from '@/lib/iam-service';
 import { getUTCNow } from '@/lib/utils/utc-utils';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 export type ProvisionMatchType = 'EMAIL_AUTO_LINK' | 'PHONE_AUTO_LINK' | 'NO_MATCH_CREATED';
 
@@ -225,7 +226,7 @@ async function createCustomerCharacter(input: {
   const now = getUTCNow();
   const newCharacter: Character = {
     id: uuidv4(),
-    name: input.name,
+    name: toKebabEntityName(input.name),
     description: `Account created from akiles-ecosystem registration`,
     roles: [],
     qualifications: [],
@@ -254,18 +255,6 @@ async function provisionMatchToAccount(character: Character, input: ProvisionInp
     },
     { skipGlobalEmailMapping: true },
   );
-
-  const registeredName = input.name.trim();
-  if (character.name !== registeredName) {
-    character = await upsertCharacter(
-      {
-        ...character,
-        name: registeredName,
-        updatedAt: getUTCNow(),
-      },
-      { skipWorkflowEffects: true, skipLinkEffects: true },
-    );
-  }
 
   await iamService.linkAccountToCharacter(createdAccount.id, character.id);
 

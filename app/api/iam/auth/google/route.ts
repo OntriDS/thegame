@@ -3,6 +3,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { iamService } from '@/lib/iam-service';
 import { upsertCharacter } from '@/data-store/datastore';
 import { CharacterRole } from '@/types/enums';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -33,7 +34,7 @@ export async function POST(req: Request) {
       
       // Create Character
       const newCharacter = await upsertCharacter({
-        name: name,
+        name: toKebabEntityName(name),
         roles: [CharacterRole.CUSTOMER],
         contactEmail: email,
         isActive: true,

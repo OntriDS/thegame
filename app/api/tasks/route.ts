@@ -12,6 +12,7 @@ import { parseDateToUTC } from '@/lib/utils/date-parsers';
 import { hasNonZeroTaskPoints, validateTaskRewardStatus } from '@/lib/task-reward-validation';
 import { getAutomationTaskId, getRegisteredAutomation } from '@/workflows/automation/automation-registry';
 import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 /** Automation is a persistent runnable definition. Its implementation is selected by the server registry. */
 function validateAutomationDefinition(taskBody: Record<string, any>): { error: string } | null {
@@ -245,6 +246,8 @@ export async function POST(req: NextRequest) {
       }
     }
     const existingTask = await getTaskById(id);
+    const nameError = entityNameValidationError(taskBody.name, existingTask?.name, !existingTask);
+    if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
     if (automationDefinition && existingTask && requestedId !== id) {
       return NextResponse.json({
         error: 'This registered Automation Task already exists. Edit the existing task instead of creating another.',
