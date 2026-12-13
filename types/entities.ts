@@ -812,9 +812,10 @@ export interface RecurrenceFacetV1 {
   originTemplateId?: EntityId | null;
 }
 
-export interface TaskCounterpartyFacetV1 {
-  counterpartyId?: EntityId | null; // e.g. Customer/Beneficiary CharacterId
-  role?: CustomerCounterpartyRole;
+/** Transient command facet for creating/reconciling a Task's TASK_CHARACTER Link. */
+export interface TaskCounterpartyCommandV1 {
+  id: EntityId;
+  role: CustomerCounterpartyRole;
 }
 
 export interface ProductionPlanFacetV1 {
@@ -923,11 +924,16 @@ export interface TaskTimestampCommandInputV1 {
   collectedAt?: UtcIsoString | Date | number | null;
 }
 
+export interface TaskCounterpartyCommandInputV1 {
+  /** Transient command input; persisted identity is represented by TASK_CHARACTER Links. Null clears the counterparty Link. */
+  __counterparty?: TaskCounterpartyCommandV1 | null;
+}
+
 /**
  * Task request shape accepted by API adapters. Persisted Tasks keep timestamps
  * only in `lifecycle`; adapters translate these optional root inputs once.
  */
-export type TaskCommandInputV1 = Task & TaskTimestampCommandInputV1;
+export type TaskCommandInputV1 = Task & TaskTimestampCommandInputV1 & TaskCounterpartyCommandInputV1;
 
 /** Compatibility response projection retained at Task HTTP boundaries. */
 export type TaskApiResponseV1 = Task & {

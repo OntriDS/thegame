@@ -4,6 +4,7 @@
 
 import type { Task, Item, FinancialRecord, FinancialRecordCommandInputV1, FinancialRecordRuntime, FinancialRecordRelationInput, Sale, Character, Player, PlayerAchievement, Site, Settlement, Region, Account, Business, Contract, Agent } from '@/types/entities';
 import { getSaleFinancialConsistencyIssues, roundSaleTotals } from '@/lib/utils/financial-utils';
+import { normalizeTaskCounterpartyCommand } from '@/lib/utils/task-counterparty-command';
 import { ensureItemSaleLineIds, normalizeSale } from '@/lib/utils/sale-lines-normalize';
 import { CharacterRole, EntityType, EntitySchemaVersion, ItemType, TaskPriority, TaskStatus, FinancialStatus, TaskType, SaleStatus, SaleType, ItemStatus, LinkType } from '@/types/enums';
 import type { TaskSnapshot, ItemSnapshot, SaleSnapshot, FinancialSnapshot } from '@/types/archive';
@@ -219,7 +220,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
       ? { ...task, priority: TaskPriority.NORMAL }
       : task;
   normalizedTask = normalizeTaskOutputTaxonomy(normalizedTask);
-  const taskCounterparty = (normalizedTask as any).__counterparty || null;
+  const taskCounterparty = normalizeTaskCounterpartyCommand((normalizedTask as any).__counterparty) || null;
   // The envelope is owned by the persistence boundary. Modal payloads may omit
   // version, but a persisted Task may not: new rows start at 0 and every update
   // advances from the stored version.

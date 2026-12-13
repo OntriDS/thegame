@@ -13,6 +13,7 @@ import { hasNonZeroTaskPoints, validateTaskRewardStatus } from '@/lib/task-rewar
 import { getAutomationTaskId, getRegisteredAutomation } from '@/workflows/automation/automation-registry';
 import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 import { entityNameValidationError } from '@/lib/utils/entity-name';
+import { normalizeTaskCounterpartyCommand } from '@/lib/utils/task-counterparty-command';
 
 /** Automation is a persistent runnable definition. Its implementation is selected by the server registry. */
 function validateAutomationDefinition(taskBody: Record<string, any>): { error: string } | null {
@@ -113,6 +114,12 @@ export async function POST(req: NextRequest) {
         ],
       }, { status: 400 });
     }
+    let normalizedCounterparty;
+    try {
+      normalizedCounterparty = normalizeTaskCounterpartyCommand(body.__counterparty);
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'TASK_COUNTERPARTY_INVALID' }, { status: 400 });
+    }
     const { skipDuplicateCheck, ...taskData } = body as { skipDuplicateCheck?: boolean } & Record<string, unknown>;
     const taskBody = taskData as unknown as TaskCommandInputV1;
     const isStructuralGroup = taskBody.type === TaskType.MISSION_GROUP || taskBody.type === TaskType.RECURRENT_GROUP;
@@ -122,6 +129,9 @@ export async function POST(req: NextRequest) {
       ? getRegisteredAutomation(taskBody.context?.automation?.automationType, taskBody.context?.automation?.automationName)
       : null;
     const cleanTaskBody = { ...(taskBody as unknown as Record<string, unknown>) } as Record<string, unknown>;
+    if (Object.prototype.hasOwnProperty.call(body, '__counterparty')) {
+      cleanTaskBody.__counterparty = normalizedCounterparty;
+    }
     if (isStructuralGroup) {
       // TaskGroupV1 is a logical container: no executable progress, schedule,
       // or lifecycle. Normalize legacy/UI writes at the canonical API boundary.
