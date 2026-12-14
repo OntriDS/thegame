@@ -959,10 +959,17 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
     // Calculate USD values for the summary breakdown
     const akilesSalesUSD = salesDistributionMatrix.akiles.reduce((s, r) => s + r.totalDollars, 0);
     const partnerSalesUSD = salesDistributionMatrix.partner.reduce((s, r) => s + r.totalDollars, 0);
+    const akilesSalesCRC = salesDistributionMatrix.akiles.reduce((s, r) => s + r.totalColones, 0);
+    const partnerSalesCRC = salesDistributionMatrix.partner.reduce((s, r) => s + r.totalColones, 0);
+    // Display commission and net values in the same native currency as sales.
+    const netCommissionMeCRC = partnerSalesCRC * (totals.breakdown.partnerSharePct_Me / 100) - akilesSalesCRC * (totals.breakdown.principalSharePct_Partner / 100);
+    const netCommissionPartnerCRC = -netCommissionMeCRC;
     const netCommissionMeUSD = partnerSalesUSD * (totals.breakdown.partnerSharePct_Me / 100) - akilesSalesUSD * (totals.breakdown.principalSharePct_Partner / 100);
     const netCommissionPartnerUSD = akilesSalesUSD * (totals.breakdown.principalSharePct_Partner / 100) - partnerSalesUSD * (totals.breakdown.partnerSharePct_Me / 100);
-    const akilesNetUSD = akilesSalesUSD - 0 + netCommissionMeUSD; // Cost is 0 in USD
-    const partnerNetUSD = partnerSalesUSD - 0 + netCommissionPartnerUSD; // Cost is 0 in USD
+    const akilesNetCRC = akilesSalesCRC + netCommissionMeCRC - totals.breakdown.costMe;
+    const partnerNetCRC = partnerSalesCRC + netCommissionPartnerCRC - totals.breakdown.costPartner;
+    const akilesNetUSD = akilesSalesUSD + netCommissionMeUSD; // Booth costs are entered in CRC
+    const partnerNetUSD = partnerSalesUSD + netCommissionPartnerUSD; // Booth costs are entered in CRC
 
     return (
       <div className="flex flex-col h-full bg-slate-50/50 dark:bg-slate-900/50 -mx-4 -mt-4 -mb-2 p-4 pt-6 overflow-hidden">
@@ -1609,7 +1616,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
                         <span>Commissions:</span>
                         <div className="text-right font-mono">
                           {totals.breakdown.netCommissionMe > 0 ? "+" : ""}
-                          ₡{totals.breakdown.netCommissionMe.toLocaleString()}
+                          ₡{netCommissionMeCRC.toLocaleString()}
                         </div>
                         <div className="text-right font-mono text-indigo-300/80">
                           {netCommissionMeUSD > 0 ? "+" : ""}
@@ -1623,7 +1630,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
                         <span>Net:</span>
                         <div className="text-right font-mono">
                           ₡
-                          {totals.myNet.toLocaleString()}
+                          {akilesNetCRC.toLocaleString()}
                         </div>
                         <div className="text-right font-mono text-indigo-200">
                           ${akilesNetUSD.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
@@ -1706,7 +1713,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
                           <span>Commissions:</span>
                           <div className="text-right font-mono">
                             {totals.breakdown.netCommissionPartner > 0 ? "+" : ""}
-                            ₡{totals.breakdown.netCommissionPartner.toLocaleString()}
+                            ₡{netCommissionPartnerCRC.toLocaleString()}
                           </div>
                           <div className="text-right font-mono text-pink-300/80">
                             {netCommissionPartnerUSD > 0 ? "+" : ""}
@@ -1720,7 +1727,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
                           <span>Net:</span>
                           <div className="text-right font-mono">
                             ₡
-                            {totals.partnerNet.toLocaleString()}
+                            {partnerNetCRC.toLocaleString()}
                           </div>
                           <div className="text-right font-mono text-pink-200">
                             ${partnerNetUSD.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
@@ -1823,3 +1830,4 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
 );
 
 export default BoothSalesView;
+
