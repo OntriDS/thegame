@@ -269,6 +269,27 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
       return "Off";
     });
 
+    // Canonical relationship hydration: partner identity belongs to the Sale
+    // Link, not the deprecated compatibility projection or line metadata.
+    useEffect(() => {
+      if (!sale?.id) return;
+      let cancelled = false;
+      void ClientAPI.getLinksFor({ type: EntityType.SALE, id: sale.id }).then((links: any[]) => {
+        if (cancelled) return;
+        const partnerLink = links.find((link) =>
+          link.linkType === LinkType.SALE_CHARACTER &&
+          link.relationship === 'partner' &&
+          link.source?.type === EntityType.SALE && link.source?.id === sale.id &&
+          link.target?.type === EntityType.CHARACTER
+        );
+        if (partnerLink?.target?.id) {
+          setSelectedPartnerId(partnerLink.target.id);
+          setViewMode('Partner');
+        }
+      }).catch(() => undefined);
+      return () => { cancelled = true; };
+    }, [sale?.id, sale?.updatedAt]);
+
     // Derived State: Partner Entries (Single Source of Truth: lines)
     const partnerEntries = useMemo(() => {
       const serviceLines = lines.filter((l) => {
@@ -1180,13 +1201,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
                               {characters
                                 .filter((c) => {
                                   if (c.id === selectedFounderCharacterId) return false; // Explicitly blacklist Founder
-                                  
-                                  return contracts.some((contract) => {
-                                      if (contract.status !== ContractStatus.ACTIVE) return false;
-                                      const party = contractCharacterIds[contract.id] || {};
-                                      return (party.owner === selectedFounderCharacterId && party.counterparty === c.id) ||
-                                             (party.counterparty === selectedFounderCharacterId && party.owner === c.id);
-                                  });
+                                  return true;
                                 })
                                 .map((c) => (
                                   <option key={c.id} value={c.id}>
