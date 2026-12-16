@@ -11,7 +11,6 @@ import { getUTCNow, endOfMonthUTC } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
 import { hasNonZeroTaskPoints, validateTaskRewardStatus } from '@/lib/task-reward-validation';
 import { getAutomationTaskId, getRegisteredAutomation } from '@/workflows/automation/automation-registry';
-import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 import { entityNameValidationError } from '@/lib/utils/entity-name';
 import { normalizeTaskCounterpartyCommand } from '@/lib/utils/task-counterparty-command';
 
@@ -89,7 +88,7 @@ export async function GET(req: NextRequest) {
       // This supports the "Active Task Tree" view which is not time-bound
       data = await getActiveTasks();
     }
-    return NextResponse.json(data.map(withTaskTimestampResponseAliases));
+    return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json({ error: 'Failed to fetch tasks' }, { status: 500 });
   }
@@ -100,6 +99,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
+    const legacyTimestampFields = ['doneAt', 'collectedAt'].filter((field) =>
+      Object.prototype.hasOwnProperty.call(body, field)
+    );
+    if (legacyTimestampFields.length > 0) {
+      return NextResponse.json({
+        error: 'Task timestamps must use the canonical lifecycle.doneAt and lifecycle.collectedAt fields.',
+        legacyFields: legacyTimestampFields,
+      }, { status: 400 });
+    }
     const retiredCounterpartyFields = ['characterId', 'counterpartyCharacterId', 'counterpartyRole', 'customerCharacterRole'];
     const suppliedRetiredFields = retiredCounterpartyFields.filter((field) =>
       Object.prototype.hasOwnProperty.call(body, field)
@@ -152,10 +160,6 @@ export async function POST(req: NextRequest) {
     delete cleanTaskBody.frequencyConfig;
     delete cleanTaskBody.isCollected;
     delete cleanTaskBody.ownerIds;
-    // Root timestamps are accepted only as command input and translated into
-    // the canonical lifecycle facet below.
-    delete cleanTaskBody.doneAt;
-    delete cleanTaskBody.collectedAt;
     // Relationship identity is persisted only through TASK_CHARACTER.
 
     if (cleanTaskBody.description === '') delete cleanTaskBody.description;
@@ -286,10 +290,10 @@ export async function POST(req: NextRequest) {
       !isTerminalStatus(requestedStatus);
     const hasLifecycleDoneAt = Object.prototype.hasOwnProperty.call(taskBody.lifecycle || {}, 'doneAt');
     const hasLifecycleCollectedAt = Object.prototype.hasOwnProperty.call(taskBody.lifecycle || {}, 'collectedAt');
-    const hasRequestedDoneAt = Boolean(taskBody.doneAt) || hasLifecycleDoneAt;
-    const hasRequestedCollectedAt = Boolean(taskBody.collectedAt) || hasLifecycleCollectedAt;
-    const requestedDoneAtValue = taskBody.doneAt || taskBody.lifecycle?.doneAt;
-    const requestedCollectedAtValue = taskBody.collectedAt || taskBody.lifecycle?.collectedAt;
+    const hasRequestedDoneAt = hasLifecycleDoneAt;
+    const hasRequestedCollectedAt = hasLifecycleCollectedAt;
+    const requestedDoneAtValue = taskBody.lifecycle?.doneAt;
+    const requestedCollectedAtValue = taskBody.lifecycle?.collectedAt;
     const requestedDoneAt = !isStructuralGroup && requestedDoneAtValue
       ? parseDateToUTC(requestedDoneAtValue)
       : undefined;
@@ -371,7 +375,7 @@ export async function POST(req: NextRequest) {
       } : undefined,
     } as unknown as Task;
     const saved = await upsertTask(task, { skipDuplicateCheck });
-    return NextResponse.json(withTaskTimestampResponseAliases(saved));
+    return NextResponse.json(saved);
   } catch (error) {
     console.error('[API] Error saving task:', error);
     return NextResponse.json(

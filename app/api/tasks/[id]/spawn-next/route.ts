@@ -7,7 +7,6 @@ import { spawnNextRecurrentInstance, updateTemplateLastSpawnedDate, canSpawnMore
 import { EntityType, TaskType } from '@/types/enums';
 import { toRecurrentUTC, fromRecurrentUTC } from '@/lib/utils/utc-utils';;
 import { requireAdminOrM2MAuth } from '@/lib/api-auth';
-import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 
 /**
  * POST /api/tasks/[id]/spawn-next
@@ -106,7 +105,7 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      instance: withTaskTimestampResponseAliases(savedInstance)
+      instance: savedInstance
     });
 
   } catch (error: any) {

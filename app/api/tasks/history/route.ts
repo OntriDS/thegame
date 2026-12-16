@@ -6,7 +6,6 @@ import { buildMonthIndexKey } from '@/data-store/keys';
 import { formatArchiveMonthKeyUTCFromParts } from '@/lib/utils/utc-utils';
 import type { Task } from '@/types/entities';
 import { EntityType } from '@/types/enums';
-import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,7 +51,7 @@ export async function GET(request: NextRequest) {
 
         const tasks: Task[] = taskResults.filter((t): t is Task => t !== null);
 
-        return NextResponse.json(tasks.map(withTaskTimestampResponseAliases));
+        return NextResponse.json(tasks);
     } catch (error) {
         console.error('[GET /api/tasks/history] Failed:', error);
         return NextResponse.json({ error: 'Failed to load task history' }, { status: 500 });

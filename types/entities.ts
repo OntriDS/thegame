@@ -918,28 +918,16 @@ export interface ExecutableTaskV1 extends TaskBaseV1 {
 
 export type Task = TaskGroupV1 | ExecutableTaskV1;
 
-/** Root timestamp aliases accepted by Task API command adapters during transition. */
-export interface TaskTimestampCommandInputV1 {
-  doneAt?: UtcIsoString | Date | number | null;
-  collectedAt?: UtcIsoString | Date | number | null;
-}
-
 export interface TaskCounterpartyCommandInputV1 {
   /** Transient command input; persisted identity is represented by TASK_CHARACTER Links. Null clears the counterparty Link. */
   __counterparty?: TaskCounterpartyCommandV1 | null;
 }
 
 /**
- * Task request shape accepted by API adapters. Persisted Tasks keep timestamps
- * only in `lifecycle`; adapters translate these optional root inputs once.
+ * Task request shape accepted by API adapters. Timestamps are canonical under
+ * `lifecycle` on both requests and persisted Tasks.
  */
-export type TaskCommandInputV1 = Task & TaskTimestampCommandInputV1 & TaskCounterpartyCommandInputV1;
-
-/** Compatibility response projection retained at Task HTTP boundaries. */
-export type TaskApiResponseV1 = Task & {
-  doneAt?: UtcIsoString | Date;
-  collectedAt?: UtcIsoString | Date;
-};
+export type TaskCommandInputV1 = Task & TaskCounterpartyCommandInputV1;
 
 // ═══════════════════════════════════════════════════════════════════════════
 // SECTION 5: FINANCIAL ENTITIES

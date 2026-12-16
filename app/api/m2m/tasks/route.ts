@@ -5,10 +5,9 @@ import { TaskStatus, TaskType, EntityType, LinkType } from '@/types/enums';
 import { getActiveTasks, getAllTasks, getTaskById, upsertTask } from '@/data-store/datastore';
 import { getLinksFor, createLink, removeLink } from '@/links/link-registry';
 import { randomUUID } from 'crypto';
-import type { Task, TaskTimestampCommandInputV1, Link } from '@/types/entities';
+import type { Task, TaskLifecycleV1, Link } from '@/types/entities';
 import { getUTCNow, endOfMonthUTC } from '@/lib/utils/utc-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';
-import { withTaskTimestampResponseAliases } from '@/lib/utils/task-lifecycle-utils';
 import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 /**
@@ -144,7 +143,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      tasks: tasksWithParentNames.map(withTaskTimestampResponseAliases),
+      tasks: tasksWithParentNames,
       doneThisMonth,
     });
   } catch (error) {
@@ -161,7 +160,7 @@ export async function PATCH(request: NextRequest) {
     const authFailure = await verifyM2MRequest(request);
     if (authFailure) return authFailure;
 
-    const body = await request.json() as TaskTimestampCommandInputV1 & Record<string, any>;
+    const body = await request.json() as { lifecycle?: TaskLifecycleV1 } & Record<string, any>;
     const {
       id,
       status,
@@ -175,8 +174,7 @@ export async function PATCH(request: NextRequest) {
       revenue,
       ownerId,
       customerCharacterRole,
-      doneAt: rawDoneAt,
-      collectedAt: rawCollectedAt,
+      lifecycle,
     } = body;
 
     const normalizedStatus = typeof status === 'string' ? (status as TaskStatus) : undefined;
@@ -201,16 +199,20 @@ export async function PATCH(request: NextRequest) {
       );
     }
 
-    if (rawCollectedAt !== undefined) {
+    if (lifecycle?.collectedAt !== undefined) {
       return NextResponse.json(
-        { success: false, error: 'AKILES ecosystem cannot modify collectedAt. Collection is handled by TheGame.' },
+        { success: false, error: 'AKILES ecosystem cannot modify lifecycle.collectedAt. Collection is handled by TheGame.' },
+        { status: 400 },
+      );
+    }
+    if (Object.prototype.hasOwnProperty.call(body, 'doneAt') || Object.prototype.hasOwnProperty.call(body, 'collectedAt')) {
+      return NextResponse.json(
+        { success: false, error: 'Task timestamps must use the canonical lifecycle.doneAt field.' },
         { status: 400 },
       );
     }
 
     let explicitDoneAt: Date | undefined = undefined;
-    let explicitCollectedAt: Date | undefined = undefined;
-
     const parseDateInput = (value: any): Date | undefined => {
       if (value === undefined) return undefined;
       if (value === null || value === '') return undefined;
@@ -221,21 +223,11 @@ export async function PATCH(request: NextRequest) {
       }
     };
 
-    if (rawDoneAt !== undefined) {
-      explicitDoneAt = parseDateInput(rawDoneAt);
-      if (explicitDoneAt === undefined && rawDoneAt !== null) {
+    if (lifecycle?.doneAt !== undefined) {
+      explicitDoneAt = parseDateInput(lifecycle.doneAt);
+      if (explicitDoneAt === undefined && lifecycle.doneAt !== null) {
         return NextResponse.json(
-          { success: false, error: 'Invalid doneAt value' },
-          { status: 400 },
-        );
-      }
-    }
-
-    if (rawCollectedAt !== undefined) {
-      explicitCollectedAt = parseDateInput(rawCollectedAt);
-      if (explicitCollectedAt === undefined && rawCollectedAt !== null) {
-        return NextResponse.json(
-          { success: false, error: 'Invalid collectedAt value' },
+          { success: false, error: 'Invalid lifecycle.doneAt value' },
           { status: 400 },
         );
       }
@@ -294,10 +286,8 @@ export async function PATCH(request: NextRequest) {
             : task.lifecycle?.collectedAt;
 
     const incomingDoneAt = explicitDoneAt;
-    const incomingCollectedAt = explicitCollectedAt;
-
-    const nextDoneAt = rawDoneAt !== undefined ? incomingDoneAt : preserveDoneAt;
-    const nextCollectedAt = rawCollectedAt !== undefined ? incomingCollectedAt : preserveCollectedAt;
+    const nextDoneAt = lifecycle?.doneAt !== undefined ? incomingDoneAt : preserveDoneAt;
+    const nextCollectedAt = preserveCollectedAt;
     const currentProgressPercent = typeof task.progress === 'object' ? task.progress?.percentage || 0 : Number(task.progress) || 0;
     const incomingProgressPercent = typeof progress === 'object' ? progress?.percentage : progress;
     const nextProgressPercent = incomingProgressPercent !== undefined ? Number(incomingProgressPercent) : isRevertingFromTerminal ? 0 : currentProgressPercent;
@@ -322,8 +312,8 @@ export async function PATCH(request: NextRequest) {
       context: updatedContext,
       lifecycle: {
         ...(task.lifecycle || {}),
-        ...(rawDoneAt !== undefined || status ? { doneAt: nextDoneAt } : {}),
-        ...(rawCollectedAt !== undefined || status ? { collectedAt: nextCollectedAt } : {}),
+        ...(lifecycle?.doneAt !== undefined || status ? { doneAt: nextDoneAt } : {}),
+        ...(status ? { collectedAt: nextCollectedAt } : {}),
       },
       updatedAt: new Date(),
     };
@@ -418,7 +408,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      task: withTaskTimestampResponseAliases(saved),
+      task: saved,
     });
   } catch (error) {
     console.error('[M2M Tasks PATCH] Error:', error);

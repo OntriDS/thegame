@@ -48,10 +48,10 @@ export async function execute(parameters: any) {
     if (!task) throw new Error('Task not found for log entry');
     const targetEvent = String(newEvent || hit.entry.event || '').toUpperCase();
     let timestampIso: string | undefined;
-    if (targetEvent === 'DONE' && task.doneAt) {
-      timestampIso = toUTC(task.doneAt).toISOString();
+    if (targetEvent === 'DONE' && task.lifecycle?.doneAt) {
+      timestampIso = toUTC(task.lifecycle.doneAt).toISOString();
     } else if (targetEvent === 'COLLECTED') {
-      const raw = task.collectedAt || task.doneAt || getUTCNow();
+      const raw = task.lifecycle?.collectedAt || task.lifecycle?.doneAt || getUTCNow();
       timestampIso = toUTC(raw).toISOString();
     }
     const patchResult = await patchLogEntryById(EntityType.TASK, {
