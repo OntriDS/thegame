@@ -37,7 +37,7 @@ import { getTaskCollectedAt, getTaskDoneAt } from '@/lib/utils/task-lifecycle-ut
 
 const getTaskMoneyValue = (task: Task, field: 'costIntent' | 'revenueIntent'): number => {
   const money = task.context?.financialIntent?.[field];
-  return money ? extractMoneyValue(money) : Number((task as any)[field === 'costIntent' ? 'cost' : 'revenue'] || 0);
+  return extractMoneyValue(money);
 };
 
 const getTaskIsNewItem = (task: Task): boolean =>

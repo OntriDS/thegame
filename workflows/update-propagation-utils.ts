@@ -42,6 +42,12 @@ const parseDateOrNull = (value: Date | string | null | undefined): Date | null =
 };
 
 const taskProductionPlan = (task: Task) => task.context?.productionPlan;
+const taskFinancialIntentValue = (task: Task, field: 'costIntent' | 'revenueIntent'): number =>
+  extractMoneyValue(task.context?.financialIntent?.[field]);
+const entityFinancialValue = (entity: any, field: 'cost' | 'revenue'): number =>
+  'year' in entity
+    ? extractMoneyValue(entity[field])
+    : taskFinancialIntentValue(entity as Task, field === 'cost' ? 'costIntent' : 'revenueIntent');
 const taskIsNewItem = (task: Task): boolean => Boolean(taskProductionPlan(task)?.isNewItem ?? (task as any).isNewItem);
 const taskOutputQuantity = (task: Task): number => Number(taskProductionPlan(task)?.outputQuantity ?? (task as any).outputQuantity ?? 0);
 const taskOutputName = (task: Task): string | undefined => taskProductionPlan(task)?.outputItemName ?? (task as any).outputItemName;
@@ -113,8 +119,8 @@ export async function updateFinancialRecordsFromTask(
 
       // Check if financial properties changed
       const financialPropsChanged =
-        task.cost !== previousTask.cost ||
-        task.revenue !== previousTask.revenue ||
+        taskFinancialIntentValue(task, 'costIntent') !== taskFinancialIntentValue(previousTask, 'costIntent') ||
+        taskFinancialIntentValue(task, 'revenueIntent') !== taskFinancialIntentValue(previousTask, 'revenueIntent') ||
         (task.status === "PENDING") !== (previousTask.status === "PENDING") ||
         task.status !== previousTask.status ||
         getTaskCounterpartyId(task) !== getTaskCounterpartyId(previousTask) ||
@@ -134,8 +140,8 @@ export async function updateFinancialRecordsFromTask(
           month = safeDate.getMonth() + 1;
         }
 
-        const nextCost = Number(task.cost || 0);
-        const nextRevenue = Number(task.revenue || 0);
+        const nextCost = taskFinancialIntentValue(task, 'costIntent');
+        const nextRevenue = taskFinancialIntentValue(task, 'revenueIntent');
         const updatedRecord = {
           ...record,
           cost: toMoney(nextCost),
@@ -252,8 +258,14 @@ export async function updateTasksFromFinancialRecord(
       if (financialPropsChanged || statePropsChanged) {
         const updatedTask = {
           ...task,
-          cost: record.cost,
-          revenue: record.revenue,
+          context: {
+            ...(task.context || {}),
+            financialIntent: {
+              ...(task.context?.financialIntent || {}),
+              costIntent: record.cost,
+              revenueIntent: record.revenue,
+            },
+          },
           __counterparty: getFinancialCounterpartyId(record)
             ? {
                 id: getFinancialCounterpartyId(record),
@@ -264,6 +276,10 @@ export async function updateTasksFromFinancialRecord(
           station: record.station,
           updatedAt: getUTCNow()
         };
+        // Task V1 keeps planned financial values under context.financialIntent.
+        // Do not persist the retired root cost/revenue projections.
+        delete (updatedTask as any).cost;
+        delete (updatedTask as any).revenue;
 
         await upsertTask(updatedTask);
         await resolveEffectClaim({ idempotencyKey: updateKey, leaseToken: claim.leaseToken, status: EffectClaimStatus.COMPLETED });
@@ -870,8 +886,8 @@ export function hasStatePropsChanged(newEntity: any, oldEntity: any): boolean {
 
 export function hasFinancialPropsChanged(newEntity: any, oldEntity: any): boolean {
   return (
-    extractMoneyValue(newEntity.cost) !== extractMoneyValue(oldEntity.cost) ||
-    extractMoneyValue(newEntity.revenue) !== extractMoneyValue(oldEntity.revenue) ||
+    entityFinancialValue(newEntity, 'cost') !== entityFinancialValue(oldEntity, 'cost') ||
+    entityFinancialValue(newEntity, 'revenue') !== entityFinancialValue(oldEntity, 'revenue') ||
     (newEntity.status === "PENDING") !== (oldEntity.status === "PENDING") ||
     newEntity.context?.paymentObservation?.charged !== oldEntity.context?.paymentObservation?.charged ||
     newEntity.name !== oldEntity.name ||
