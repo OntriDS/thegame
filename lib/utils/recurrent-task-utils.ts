@@ -274,8 +274,7 @@ export async function spawnNextRecurrentInstance(
     // Never inherit terminal / completion DNA from the template (breaks DONE logs, finrecs, archive).
     status: TaskStatus.CREATED,
     progress: { percentage: 0 },
-    doneAt: undefined,
-    collectedAt: undefined,
+    lifecycle: {},
   };
 
   return {
@@ -438,8 +437,7 @@ export function spawnRecurrentInstance(
     order: instanceOrder,
     status: TaskStatus.CREATED,
     progress: { percentage: 0 },
-    doneAt: undefined,
-    collectedAt: undefined,
+    lifecycle: {},
   };
 }
 
@@ -887,6 +885,7 @@ function getCanonicalSpawnBase(template: Task): Record<string, unknown> {
   const raw = template as any;
   const {
     links, isCollected, frequencyConfig,
+    doneAt: _doneAt, collectedAt: _collectedAt, lifecycle: _lifecycle,
     newCustomerName, jungleCoins, rewards,
     outputItemType, outputItemSubType, outputQuantity, outputUnitCost,
     outputItemName, outputItemPrice, outputItemCollection, outputItemStatus,
