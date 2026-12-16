@@ -8,11 +8,35 @@ import { EntityType, TaskType } from '@/types/enums';
 import { toRecurrentUTC, fromRecurrentUTC } from '@/lib/utils/utc-utils';;
 import { requireAdminOrM2MAuth } from '@/lib/api-auth';
 
+function parseUtcScheduleDate(value: unknown, label: string, dateOnly: boolean): Date | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') throw new Error(`${label} must be an ISO UTC date or timestamp.`);
+  const trimmed = value.trim();
+  const dateOnlyMatch = dateOnly && /^\d{4}-\d{2}-\d{2}$/.test(trimmed);
+  const timestampMatch = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(trimmed);
+  if (!dateOnlyMatch && !timestampMatch) {
+    throw new Error(`${label} must be ${dateOnly ? 'YYYY-MM-DD or ' : ''}an ISO UTC timestamp ending in Z.`);
+  }
+  const parsed = new Date(dateOnlyMatch ? `${trimmed}T00:00:00.000Z` : trimmed);
+  const canonicalTimestamp = timestampMatch
+    ? (trimmed.includes('.') ? trimmed : trimmed.replace(/Z$/, '.000Z'))
+    : '';
+  if (!Number.isFinite(parsed.getTime()) || (timestampMatch && parsed.toISOString() !== canonicalTimestamp)) {
+    throw new Error(`${label} is not a valid date.`);
+  }
+  if (dateOnlyMatch && parsed.toISOString().slice(0, 10) !== trimmed) {
+    throw new Error(`${label} is not a valid calendar date.`);
+  }
+  if (dateOnly) parsed.setUTCHours(0, 0, 0, 0);
+  return parsed;
+}
+
 /**
  * POST /api/tasks/[id]/spawn-next
  * Triggers manual generation of next recurrent instance from a template
  *
- * Request Body: None required
+ * Request Body: Optional { dueDate?: UTC calendar date, scheduledStart?: UTC timestamp }.
+ * A dueDate timestamp is normalized to its UTC calendar day at midnight.
  *
  * Response: {
  *   success: true | false
@@ -36,6 +60,34 @@ export async function POST(
   const isPreview = searchParams.get('preview') === '1';
 
   try {
+    const rawBody = await req.text();
+    let body: Record<string, unknown> = {};
+    if (rawBody.trim()) {
+      let parsedBody: unknown;
+      try {
+        parsedBody = JSON.parse(rawBody);
+      } catch {
+        return NextResponse.json({ error: 'Request body must be valid JSON.' }, { status: 400 });
+      }
+      if (!parsedBody || typeof parsedBody !== 'object' || Array.isArray(parsedBody)) {
+        return NextResponse.json({ error: 'Request body must be an object.' }, { status: 400 });
+      }
+      body = parsedBody as Record<string, unknown>;
+    }
+    const allowedKeys = new Set(['dueDate', 'scheduledStart']);
+    const unknownKeys = Object.keys(body).filter(key => !allowedKeys.has(key));
+    if (unknownKeys.length > 0) {
+      return NextResponse.json({ error: `Unsupported spawn override: ${unknownKeys[0]}` }, { status: 400 });
+    }
+    let dueDateOverride: Date | undefined;
+    let scheduledStartOverride: Date | undefined;
+    try {
+      dueDateOverride = parseUtcScheduleDate(body.dueDate, 'dueDate', true);
+      scheduledStartOverride = parseUtcScheduleDate(body.scheduledStart, 'scheduledStart', false);
+    } catch (error) {
+      return NextResponse.json({ error: error instanceof Error ? error.message : 'Invalid spawn date override.' }, { status: 400 });
+    }
+
     // 1. Validate template exists and is correct type
     const template = await getTaskById(templateId);
     if (!template) {
@@ -67,7 +119,7 @@ export async function POST(
     }
 
     // 3. Spawn next instance
-    const result = await spawnNextRecurrentInstance(template);
+    const result = await spawnNextRecurrentInstance(template, dueDateOverride, scheduledStartOverride);
     const instance = result.instance;
 
     if (!instance) {
@@ -100,8 +152,17 @@ export async function POST(
     // Note: The onTaskUpsert workflow will handle logging of CREATED event to avoid duplicates
     const savedInstance = await upsertTask(instance);
 
-    // 6. Update template's lastSpawnedDate
-    await updateTemplateLastSpawnedDate(templateId, new Date(nextDueDate));
+    // Keep the spawn cursor on the effective instance date, without moving it
+    // backward when recording an explicitly historical occurrence.
+    const currentCursor = template.context?.recurrence?.lastSpawnedDate;
+    const currentCursorDate = currentCursor
+      ? (currentCursor instanceof Date ? new Date(currentCursor.getTime()) : new Date(String(currentCursor)))
+      : null;
+    const effectiveDueDate = new Date(nextDueDate);
+    const cursorDate = currentCursorDate && currentCursorDate.getTime() > effectiveDueDate.getTime()
+      ? currentCursorDate
+      : effectiveDueDate;
+    await updateTemplateLastSpawnedDate(templateId, cursorDate);
 
     return NextResponse.json({
       success: true,

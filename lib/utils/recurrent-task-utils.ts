@@ -66,12 +66,14 @@ const getTaskStatusLifecycleEvent = (status: string): LogEventType | null => {
  * Implements the JIT model: creates exactly one instance when manually triggered.
  *
  * @param template - The Recurrent Template to spawn from
- * @param forceDate - Optional specific date to force (for testing)
+ * @param forceDate - Optional explicit UTC occurrence date. When omitted, recurrence determines the date.
+ * @param scheduledStartOverride - Optional explicit UTC scheduled start.
  * @returns {SpawnNextResult} with the instance or an error code/message when unavailable.
  */
 export async function spawnNextRecurrentInstance(
   template: Task,
-  forceDate?: Date
+  forceDate?: Date,
+  scheduledStartOverride?: Date,
 ): Promise<SpawnNextResult> {
   // 1. Validate template using unified validation
   const validation = await validateSpawnOperation(template);
@@ -228,7 +230,10 @@ export async function spawnNextRecurrentInstance(
     };
   }
 
-  const nextDateLocal = fromRecurrentUTC(nextDate);
+  const nextDateLocal = forceDate
+    ? new Date(Date.UTC(nextDate.getUTCFullYear(), nextDate.getUTCMonth(), nextDate.getUTCDate()))
+    : fromRecurrentUTC(nextDate);
+  const useUtcScheduleClock = Boolean(forceDate || scheduledStartOverride);
   // 6. Derive scheduled times aligned to nextDate
   const templateStartValue = getTaskScheduledStart(template);
   const templateEndValue = getTaskScheduledEnd(template);
@@ -239,14 +244,29 @@ export async function spawnNextRecurrentInstance(
 
   if (templateStart) {
     scheduledStart = new Date(nextDateLocal);
-    scheduledStart.setHours(templateStart.getHours(), templateStart.getMinutes(), templateStart.getSeconds(), 0);
+    if (useUtcScheduleClock) {
+      scheduledStart.setUTCHours(templateStart.getUTCHours(), templateStart.getUTCMinutes(), templateStart.getUTCSeconds(), 0);
+    } else {
+      scheduledStart.setHours(templateStart.getHours(), templateStart.getMinutes(), templateStart.getSeconds(), 0);
+    }
     const durationMs = templateEnd && templateStart ? templateEnd.getTime() - templateStart.getTime() : 0;
     if (durationMs > 0) {
       scheduledEnd = new Date(scheduledStart.getTime() + durationMs);
     }
   } else if (templateEnd) {
     scheduledEnd = new Date(nextDateLocal);
-    scheduledEnd.setHours(templateEnd.getHours(), templateEnd.getMinutes(), templateEnd.getSeconds(), 0);
+    if (useUtcScheduleClock) {
+      scheduledEnd.setUTCHours(templateEnd.getUTCHours(), templateEnd.getUTCMinutes(), templateEnd.getUTCSeconds(), 0);
+    } else {
+      scheduledEnd.setHours(templateEnd.getHours(), templateEnd.getMinutes(), templateEnd.getSeconds(), 0);
+    }
+  }
+
+  if (scheduledStartOverride) {
+    const derivedStart = scheduledStart ?? nextDateLocal;
+    const shiftMs = scheduledStartOverride.getTime() - derivedStart.getTime();
+    if (scheduledEnd) scheduledEnd = new Date(scheduledEnd.getTime() + shiftMs);
+    scheduledStart = new Date(scheduledStartOverride);
   }
 
   // 7. Spawn the instance
