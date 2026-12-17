@@ -92,6 +92,63 @@ export function generatePrivatePath(area: string, station: string, filename: str
   return `${bucketArea}/${station}/${timestamp}_${base}`;
 }
 
+/** Resolve persisted legacy object keys to their migrated private-bucket locations. */
+export function normalizePrivatePath(path: string): string {
+  const replacePrefix = (value: string, from: string, to: string) =>
+    value === from || value.startsWith(`${from}/`) ? `${to}${value.slice(from.length)}` : value;
+
+  let normalized = path;
+  if (normalized.startsWith('maker-space/old-workshop/')) {
+    normalized = replacePrefix(normalized, 'maker-space/old-workshop', 'workshop/craft/old-workshop');
+  } else if (normalized.startsWith('maker-space/crafts/')) {
+    normalized = replacePrefix(normalized, 'maker-space/crafts', 'workshop/craft');
+  } else if (normalized === 'maker-space/') {
+    normalized = 'workshop/';
+  }
+
+  if (normalized.startsWith('art-design/art/')) {
+    normalized = replacePrefix(normalized, 'art-design/art', 'art/paint');
+  } else {
+    normalized = replacePrefix(normalized, 'art-design', 'art');
+  }
+
+  const aliases: Array<[string, string]> = [
+    ['dev/systems-dev', 'dev/systems'],
+    ['research/innovation', 'workshop/prototypes'],
+    ['research/studies', 'research/education'],
+    ['research/ebooks', 'research/education'],
+    ['research/processes', 'research/library'],
+    ['research/reviews', 'research/library'],
+    ['admin/items', 'admin/inventory'],
+    ['sales/direct-sales', 'sales/direct'],
+    ['sales/booth-sales', 'sales/booth'],
+    ['sales/online-sales', 'sales/online'],
+    ['sales/gallery-store', 'sales/shop'],
+    ['private/transport-p', 'admin/transport'],
+    ['private/rent-p', 'admin/rents'],
+    ['private/other-p', 'private/other'],
+    ['private/rewards', 'private/earnings'],
+  ];
+  for (const [from, to] of aliases) normalized = replacePrefix(normalized, from, to);
+
+  if (normalized === 'personal/') return 'private/';
+  if (normalized.startsWith('personal/')) {
+    const parts = normalized.split('/');
+    const station = parts[1];
+    const rest = parts.slice(2).join('/');
+    const personalAliases: Record<string, string> = {
+      'transport-p': 'admin/transport',
+      'rent-p': 'admin/rents',
+      'other-p': 'private/other',
+      rewards: 'private/earnings',
+    };
+    const destination = personalAliases[station] ?? `private/${station}`;
+    return rest ? `${destination}/${rest}` : `${destination}/`;
+  }
+
+  return normalized;
+}
+
 export function isValidPrivatePath(path: string): boolean {
   const validAreas = new Set([
     ...Object.values(BusinessArea).map((a) => r2PrivateAreaPrefix(a)),

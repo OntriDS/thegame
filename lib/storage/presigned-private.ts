@@ -7,6 +7,7 @@ import {
   generatePrivatePath,
   isBusinessArea,
   isValidPrivatePath,
+  normalizePrivatePath,
 } from '@/lib/storage/taxonomy';
 import { s3Client, R2_BUCKETS, getBucketForPath } from '@/lib/storage/r2-client';
 import { R2UsageTracker } from '@/lib/storage/usage-tracker';
@@ -97,13 +98,14 @@ export async function presignedPrivateDownload(key: string): Promise<{
   if (trimmed.startsWith('items/')) {
     return { success: false, error: 'Use akiles-ecosystem for public item keys' };
   }
-  if (!isValidPrivatePath(trimmed)) {
+  const normalizedKey = normalizePrivatePath(trimmed);
+  if (!isValidPrivatePath(normalizedKey)) {
     return { success: false, error: 'Key is not a valid private path' };
   }
 
-  const bucket = getBucketForPath(trimmed);
+  const bucket = getBucketForPath(normalizedKey);
   try {
-    const command = new GetObjectCommand({ Bucket: bucket, Key: trimmed });
+    const command = new GetObjectCommand({ Bucket: bucket, Key: normalizedKey });
     const url = await getSignedUrl(s3Client, command, { expiresIn: 3600 });
     return { success: true, url };
   } catch (e) {
