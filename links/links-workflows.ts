@@ -548,13 +548,23 @@ export async function processFinancialEffects(fin: FinancialRecordRuntime): Prom
       throw new Error(`FINANCIAL_ITEM_LINK_TARGET_MISSING: no Item is available for Financial ${fin.id}.`);
     }
 
-    // Validate the target before replacing any existing FINREC_ITEM links.
+    // Keep the canonical link stable when an edit leaves the selected Item
+    // unchanged. Remove stale or duplicate FINREC_ITEM links only when needed.
     const existingItemLinks = existingLinks.filter(link => link.linkType === LinkType.FINREC_ITEM);
+    const preservedLink = existingItemLinks.find(link =>
+      link.source.type === EntityType.FINANCIAL &&
+      link.source.id === fin.id &&
+      link.target.type === EntityType.ITEM &&
+      link.target.id === createdItem.id &&
+      link.relationship === 'item-bought'
+    );
     for (const link of existingItemLinks) {
-      promises.push(removeLink(link.id));
+      if (link !== preservedLink) {
+        promises.push(removeLink(link.id));
+      }
     }
 
-    if (createdItem) {
+    if (!preservedLink) {
       const l = makeLink(
         LinkType.FINREC_ITEM,
         { type: EntityType.FINANCIAL, id: fin.id },

@@ -80,9 +80,9 @@ export enum PrivateFileType {
   ARCHIVE = 'archive',
 }
 
-/** R2 object key prefix: personal uploads use `private/` segment. */
+/** R2 object keys follow the canonical area names. */
 export function r2PrivateAreaPrefix(area: string): string {
-  return area === BusinessArea.PERSONAL || area === 'personal' ? 'private' : area;
+  return area;
 }
 
 export function generatePrivatePath(area: string, station: string, filename: string): string {
@@ -98,6 +98,7 @@ export function normalizePrivatePath(path: string): string {
     value === from || value.startsWith(`${from}/`) ? `${to}${value.slice(from.length)}` : value;
 
   let normalized = path;
+  normalized = replacePrefix(normalized, 'private', 'personal');
   if (normalized.startsWith('maker-space/old-workshop/')) {
     normalized = replacePrefix(normalized, 'maker-space/old-workshop', 'workshop/craft/old-workshop');
   } else if (normalized.startsWith('maker-space/crafts/')) {
@@ -126,12 +127,11 @@ export function normalizePrivatePath(path: string): string {
     ['sales/gallery-store', 'sales/shop'],
     ['private/transport-p', 'admin/transport'],
     ['private/rent-p', 'admin/rents'],
-    ['private/other-p', 'private/other'],
-    ['private/rewards', 'private/earnings'],
+    ['private/other-p', 'personal/other'],
+    ['private/rewards', 'personal/earnings'],
   ];
   for (const [from, to] of aliases) normalized = replacePrefix(normalized, from, to);
 
-  if (normalized === 'personal/') return 'private/';
   if (normalized.startsWith('personal/')) {
     const parts = normalized.split('/');
     const station = parts[1];
@@ -139,10 +139,10 @@ export function normalizePrivatePath(path: string): string {
     const personalAliases: Record<string, string> = {
       'transport-p': 'admin/transport',
       'rent-p': 'admin/rents',
-      'other-p': 'private/other',
-      rewards: 'private/earnings',
+      'other-p': 'personal/other',
+      rewards: 'personal/earnings',
     };
-    const destination = personalAliases[station] ?? `private/${station}`;
+    const destination = personalAliases[station] ?? `personal/${station}`;
     return rest ? `${destination}/${rest}` : `${destination}/`;
   }
 
