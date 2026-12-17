@@ -11,7 +11,7 @@ import {
     ItemType,
     TaskType,
     STATION_CATEGORIES,
-    BUSINESS_STRUCTURE,
+    UNIVERSAL_STRUCTURE,
     SITE_CATEGORIES,
     TASK_CATEGORIES,
     SKILLS_CATEGORIES,
@@ -428,7 +428,7 @@ export function createStationCategoryOptions() {
 }
 
 export function getAllStationNames(): string[] {
-    return Object.values(BUSINESS_STRUCTURE).flat();
+    return Object.values(UNIVERSAL_STRUCTURE).flat();
 }
 
 /**

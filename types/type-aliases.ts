@@ -3,7 +3,9 @@
 
 // Import the const structures that these types are derived from
 import { 
-  BUSINESS_STRUCTURE, 
+  UNIVERSAL_STRUCTURE, 
+  LEGACY_AREA_VALUES,
+  LEGACY_STATION_VALUES,
   NOTE_TAGS, 
   ItemType, 
   ItemCategory,
@@ -19,8 +21,12 @@ import {
 } from './enums';
 
 // Business Structure Types
-export type Area = keyof typeof BUSINESS_STRUCTURE;
-export type Station = typeof BUSINESS_STRUCTURE[Area][number];
+export type Area = keyof typeof UNIVERSAL_STRUCTURE;
+export type Station = typeof UNIVERSAL_STRUCTURE[Area][number];
+export type LegacyArea = typeof LEGACY_AREA_VALUES[number];
+export type LegacyStation = typeof LEGACY_STATION_VALUES[number];
+export type PersistedArea = Area | LegacyArea;
+export type PersistedStation = Station | LegacyStation;
 
 // Re-export SubType enums as types for backward compatibility
 export type { DigitalSubType, ArtworkSubType, PrintSubType, StickerSubType, MerchSubType, CraftSubType, MaterialSubType, EquipmentSubType, BundleSubType };

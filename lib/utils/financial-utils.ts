@@ -25,7 +25,7 @@ export function formatCurrency(amount: number, currency: string = "USD"): string
 import type { FinancialRecord, Sale, SaleLine, Money } from '@/types/entities';
 import type { Station } from '@/types/type-aliases';
 import { BITCOIN_SATOSHIS_PER_BTC } from '@/lib/constants/financial-constants';
-import { FinancialStatus, SaleStatus, SaleType } from '@/types/enums';
+import { FinancialStatus, SaleType } from '@/types/enums';
 
 /** Extract numeric value from a Money object or a legacy number. */
 export function extractMoneyValue(val: Money | number | undefined | null): number {
@@ -85,7 +85,10 @@ export function getSaleLineGross(line: SaleLine): number {
     : extractMoneyValue(line.unitPrice) * (line.quantity || 0);
 }
 
-/** Validate line totals and settlement before a Sale is persisted. */
+/**
+ * Validate line totals and revenue before persistence.
+ * Payments are supplementary information and do not gate the Sale workflow.
+ */
 export function getSaleFinancialConsistencyIssues(sale: Sale): string[] {
   const issues: string[] = [];
   const lineSubtotal = (sale.lines || []).reduce((sum, line) => sum + getSaleLineGross(line), 0);
@@ -104,22 +107,6 @@ export function getSaleFinancialConsistencyIssues(sale: Sale): string[] {
   }
   if (!close(expectedTotal, totalRevenue)) {
     issues.push(`totalRevenue ${totalRevenue} does not match subtotal - discount + tax ${expectedTotal}`);
-  }
-
-  const isSettled = sale.status === SaleStatus.CHARGED || sale.status === SaleStatus.COLLECTED;
-  const totalCurrency = (sale.totals?.totalRevenue as any)?.currency;
-  const payments = sale.payments || [];
-  if (isSettled && isBooth && payments.some(payment =>
-    payment.amount?.currency !== 'USD' || typeof payment.amount.minorUnits !== 'string' ||
-    !/^\d+$/.test(payment.amount.minorUnits))) {
-    issues.push('booth payments must use non-negative USD minor units');
-  } else if (isSettled && isBooth && totalRevenue > 0 && payments.length === 0) {
-    issues.push('a charged booth sale with revenue requires payments');
-  } else if (isSettled && payments.length > 0 && payments.every(payment => !totalCurrency || payment.amount.currency === totalCurrency)) {
-    const paid = payments.reduce((sum, payment) => sum + extractMoneyValue(payment.amount), 0);
-    if (!close(paid, totalRevenue)) {
-      issues.push(`payments ${paid} do not match totalRevenue ${totalRevenue}`);
-    }
   }
 
   return issues;

@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { TaskModalFooter } from './task-modal';
 import DatesSubmodal from './submodals/dates-submodal';
 import { Task } from '@/types/entities';
-import { BUSINESS_STRUCTURE, TaskStatus, TaskType } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE, TaskStatus, TaskType } from '@/types/enums';
 import type { Station } from '@/types/type-aliases';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { AUTOMATION_DEFINITION_OPTIONS } from '@/workflows/automation/automation-registry';
@@ -32,7 +32,7 @@ const statuses = [
   TaskStatus.DONE,
   TaskStatus.FAILED,
 ];
-const stations = Object.values(BUSINESS_STRUCTURE).flatMap((values) => values) as Station[];
+const stations = Object.values(UNIVERSAL_STRUCTURE).flatMap((values) => values) as Station[];
 
 export default function AutomationTaskModalContent({
   task,

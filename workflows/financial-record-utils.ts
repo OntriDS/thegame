@@ -3,7 +3,7 @@
 // Financial record creation and management utilities
 
 import type { Task, FinancialRecord, FinancialRecordRuntime, FinancialRecordRelationInput, Sale, ItemSaleLine, Character, Contract, ServiceLine } from '@/types/entities';
-import { LinkType, EntityType, LogEventType, BUSINESS_STRUCTURE, SaleType, SaleStatus, TaskStatus, ContractClauseType, ContractStatus, FinancialStatus, CharacterRole, EntitySchemaVersion } from '@/types/enums';
+import { LinkType, EntityType, LogEventType, UNIVERSAL_STRUCTURE, SaleType, SaleStatus, TaskStatus, ContractClauseType, ContractStatus, FinancialStatus, CharacterRole, EntitySchemaVersion } from '@/types/enums';
 import {
   upsertFinancial,
   getAllFinancials,
@@ -918,9 +918,9 @@ export async function createFinancialRecordFromPointsExchange(
     console.log(`[createFinancialRecordFromPointsExchange] Creating financial record for points exchange: ${j$Received} J$`);
 
     const currentDate = getUTCNow();
-    const rewardsStation = BUSINESS_STRUCTURE.personal.find((s) => s === 'rewards');
-    if (!rewardsStation) throw new Error('rewards station not found in BUSINESS_STRUCTURE');
-    const station = rewardsStation as Station;
+    const earningsStation = UNIVERSAL_STRUCTURE.personal.find((s) => s === 'earnings');
+    if (!earningsStation) throw new Error('earnings station not found in UNIVERSAL_STRUCTURE');
+    const station = earningsStation as Station;
 
     const newFinrec: FinancialRecord = {
       id: `finrec-exchange-${playerId}-${Date.now()}`,
@@ -980,8 +980,8 @@ export async function createFinancialRecordFromJ$CashOut(
     console.log(`[createFinancialRecordFromJ$CashOut] Creating financial records for cash-out: ${j$Sold} J$ for ${cashOutType}`);
 
     // Determine company station (always Team for buybacks now that Founder is removed as a station)
-    const teamStation = BUSINESS_STRUCTURE.admin.find((s) => s === 'team');
-    if (!teamStation) throw new Error('Team station not found in BUSINESS_STRUCTURE');
+    const teamStation = UNIVERSAL_STRUCTURE.admin.find((s) => s === 'team');
+    if (!teamStation) throw new Error('Team station not found in UNIVERSAL_STRUCTURE');
     const companyStation = teamStation as Station;
 
     // Calculate payment amount based on cash-out type
@@ -1020,9 +1020,9 @@ export async function createFinancialRecordFromJ$CashOut(
     const currentDate = getUTCNow();
     const exchangeType = cashOutType === 'USD' ? 'J$_TO_USD' : 'J$_TO_ZAPS';
 
-    const personalRewardsStation = BUSINESS_STRUCTURE.personal.find((s) => s === 'rewards');
-    if (!personalRewardsStation) throw new Error('rewards station not found in BUSINESS_STRUCTURE');
-    const personalStation = personalRewardsStation as Station;
+    const personalEarningsStation = UNIVERSAL_STRUCTURE.personal.find((s) => s === 'earnings');
+    if (!personalEarningsStation) throw new Error('earnings station not found in UNIVERSAL_STRUCTURE');
+    const personalStation = personalEarningsStation as Station;
 
     // Create personal FinancialRecord (J$ deduction)
     const personalFinrec: FinancialRecord = {

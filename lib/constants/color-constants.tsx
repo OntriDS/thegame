@@ -213,6 +213,8 @@ export const AREA_COLORS = {
   admin: 'purple',
   research: 'cyan',
   dev: 'turquoise',
+  art: 'green',
+  workshop: 'orange',
   'art-design': 'green',
   'maker-space': 'orange',
   sales: 'amber',

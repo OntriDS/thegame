@@ -32,7 +32,7 @@ import {
 } from '@/types/entities';
 import { Plus, DollarSign, TrendingUp, TrendingDown, Building2, User, Archive, Loader2 } from 'lucide-react';
 import { getMonthName } from '@/lib/constants/date-constants';
-import { BUSINESS_STRUCTURE, ItemType, FOUNDER_PLAYER_ID } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE, ItemType, FOUNDER_PLAYER_ID } from '@/types/enums';
 import { getCompanyAreas, getPersonalAreas, isCompanyStation, getAreaForStation } from '@/lib/utils/business-structure-utils';
 import { getAreaDisplayLabel, getStationDisplayLabel } from '@/lib/constants/business-structure-labels';
 import type { Area, Station } from '@/types/type-aliases';
@@ -1333,7 +1333,7 @@ export default function FinancesPage() {
 const getCompanyCategoryOptions = () => {
   const options: Array<{ value: string; label: string; group: string }> = [];
 
-  Object.entries(BUSINESS_STRUCTURE).forEach(([areaKey, categories]) => {
+  Object.entries(UNIVERSAL_STRUCTURE).forEach(([areaKey, categories]) => {
     if (areaKey !== 'personal') {
       const area = areaKey as Area;
       categories.forEach((category) => {
@@ -1353,7 +1353,7 @@ const getCompanyCategoryOptions = () => {
 const getPersonalCategoryOptions = () => {
   const options: Array<{ value: string; label: string; group: string }> = [];
 
-  BUSINESS_STRUCTURE.personal.forEach((category) => {
+  UNIVERSAL_STRUCTURE.personal.forEach((category) => {
     const st = category as Station;
     options.push({
       value: category,

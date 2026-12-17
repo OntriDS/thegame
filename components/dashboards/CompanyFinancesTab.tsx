@@ -5,7 +5,7 @@ import { Building2 } from 'lucide-react';
 import { CompanyMonthlySummary, SummaryTotals } from '@/types/entities';
 import { formatCurrency } from '@/lib/utils/financial-utils';
 import { formatMonthKey } from '@/lib/utils/date-display-utils';;
-import { BUSINESS_STRUCTURE, FINANCE_DASHBOARD_COMPANY_AREA_KEYS } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE, FINANCE_DASHBOARD_COMPANY_AREA_KEYS } from '@/types/enums';
 import type { Area } from '@/types/type-aliases';
 import { getAreaDisplayLabel, getStationDisplayLabel } from '@/lib/constants/business-structure-labels';
 
@@ -39,7 +39,7 @@ export function CompanyFinancesTab({
         ) : (
           <>
             {FINANCE_DASHBOARD_COMPANY_AREA_KEYS.map((area: Area) => {
-            const areaStations = BUSINESS_STRUCTURE[area] || [];
+            const areaStations = UNIVERSAL_STRUCTURE[area] || [];
 
             return (
               <Card key={area} className="mb-4">

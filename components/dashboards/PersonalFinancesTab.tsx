@@ -5,7 +5,7 @@ import { User } from 'lucide-react';
 import { PersonalMonthlySummary } from '@/types/entities';
 import { formatCurrency } from '@/lib/utils/financial-utils';
 import { formatMonthKey } from '@/lib/utils/date-display-utils';;
-import { BUSINESS_STRUCTURE } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE } from '@/types/enums';
 import { getStationDisplayLabel } from '@/lib/constants/business-structure-labels';
 
 interface PersonalFinancesTabProps {
@@ -35,7 +35,7 @@ export function PersonalFinancesTab({
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {BUSINESS_STRUCTURE.personal.map((station: string) => {
+            {UNIVERSAL_STRUCTURE.personal.map((station: string) => {
               const breakdown = personalSummary?.categoryBreakdown[station];
               const net = breakdown ? breakdown.net : 0;
 

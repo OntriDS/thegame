@@ -155,7 +155,7 @@ export async function prepareNativeBoothSale(value: unknown) {
     if (line.kind === 'service') {
       if (!partnerId) throw new BoothInputError(`${label} partner service requires a partner Character.`);
       return {
-        ...base, kind: 'service', station: 'booth-sales', revenue: usd(lineMinor),
+        ...base, kind: 'service', station: 'booth', revenue: usd(lineMinor),
         settlement: { ...settlement, partnerId, category: text(line.category, `${label}.category`) },
       };
     }

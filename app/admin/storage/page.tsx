@@ -21,8 +21,8 @@ const STATIONS_BY_AREA = {
   [BusinessArea.ADMIN]: Object.values(AdminStation),
   [BusinessArea.RESEARCH]: Object.values(ResearchStation),
   [BusinessArea.DEV]: Object.values(DevStation),
-  [BusinessArea.ART_DESIGN]: Object.values(ArtDesignStation),
-  [BusinessArea.MAKER_SPACE]: Object.values(MakerSpaceStation),
+  [BusinessArea.ART]: Object.values(ArtDesignStation),
+  [BusinessArea.WORKSHOP]: Object.values(MakerSpaceStation),
   [BusinessArea.SALES]: Object.values(SalesStation),
   [BusinessArea.PERSONAL]: Object.values(PersonalStation),
 };

@@ -63,7 +63,7 @@ import {
   WorkflowType,
 } from './enums';
 import { getCompanyAreas, getPersonalAreas } from '@/lib/utils/business-structure-utils';
-import type { Area, Station, SubItemType } from './type-aliases';
+import type { Area, PersistedStation, Station, SubItemType } from './type-aliases';
 
 export type CustomerCounterpartyRole = (CharacterRole.CUSTOMER | CharacterRole.BENEFICIARY);
 
@@ -403,7 +403,7 @@ export interface WeeklyScheduleTaskSnapshotV1 {
   type: Task['type'];
   status: TaskStatus;
   priority: TaskPriority;
-  station: Station;
+  station: PersistedStation;
   parentId?: EntityId | null;
   ownerIds: EntityId[];
   schedule?: TaskScheduleV1;
@@ -884,7 +884,7 @@ type ExecutableTaskType = Exclude<TaskType, StructuralTaskType>;
 
 export interface TaskBaseV1 extends EntityEnvelope {
   priority: TaskPriority;
-  station: Station;
+  station: PersistedStation;
   order: number;
   
   // Hierarchy
@@ -933,7 +933,7 @@ export type TaskCommandInputV1 = Task & TaskCounterpartyCommandInputV1;
 // SECTION 5: FINANCIAL ENTITIES
 // ═══════════════════════════════════════════════════════════════════════════
 
-// Financial category types derived from BUSINESS_STRUCTURE
+// Financial category types derived from UNIVERSAL_STRUCTURE
 export type CompanyFinancialCategory = ReturnType<typeof getCompanyAreas>[number];
 export type PersonalFinancialCategory = ReturnType<typeof getPersonalAreas>[number];
 export type FinancialCategory = CompanyFinancialCategory | PersonalFinancialCategory;
@@ -1001,11 +1001,11 @@ export interface FinancialRecordLifecycleV1 {
 export interface FinancialRecord extends EntityEnvelope {
   year: number;
   month: number; // 1-12
-  station: Station;
+  station: PersistedStation;
   type: 'company' | 'personal';
 
   // Sales-channel attribution is used by analytics and remains entity data.
-  salesChannel?: Station | null;
+  salesChannel?: PersistedStation | null;
 
   // Financial Data (Calculated via strict Money objects)
   cost: Money;
@@ -1153,7 +1153,7 @@ export interface Discount {
   percent?: number;  // e.g., 10 (%). Mutually exclusive with amount.
 }
 
-/** Payment information */
+/** Optional supplementary payment information; Sale revenue and workflow validity do not depend on it. */
 export interface Payment {
   method: PaymentMethod;
   amount: Money;
@@ -1224,7 +1224,7 @@ export interface ServiceLineContextV1 {
 export interface ServiceLine extends SaleLineBase {
   kind: 'service';
   /** @deprecated Transient compatibility input; use context.taskStation for Task creation. */
-  station?: Station;
+  station?: PersistedStation;
   revenue: Money;
   context?: ServiceLineContextV1;
 }

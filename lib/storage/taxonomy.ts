@@ -1,3 +1,5 @@
+import { LEGACY_AREA_VALUES } from '@/types/enums';
+
 /**
  * THEGAME PRIVATE TAXONOMY — private bucket keys: {area}/{station}/{timestamp}_{filename}
  * Game `personal` area maps to R2 prefix `private` (legacy bucket layout).
@@ -7,8 +9,8 @@ export enum BusinessArea {
   ADMIN = 'admin',
   RESEARCH = 'research',
   DEV = 'dev',
-  ART_DESIGN = 'art-design',
-  MAKER_SPACE = 'maker-space',
+  ART = 'art',
+  WORKSHOP = 'workshop',
   SALES = 'sales',
   PERSONAL = 'personal',
 }
@@ -20,46 +22,42 @@ export enum AdminStation {
   INVENTORY = 'inventory',
   TRANSPORT = 'transport',
   RENTS = 'rents',
-  PARTNERSHIPS = 'partnerships',
   PROJECTS = 'projects',
-  ITEMS = 'items',
 }
 
 export enum ResearchStation {
   LIBRARY = 'library',
-  STUDIES = 'studies',
-  PROCESSES = 'processes',
-  REVIEWS = 'reviews',
-  EBOOKS = 'ebooks',
   CLASSES = 'classes',
-  INNOVATION = 'innovation',
+  EDUCATION = 'education',
 }
 
 export enum DevStation {
-  SYSTEMS_DEV = 'systems-dev',
-  APPS_DEV = 'apps-dev',
+  SYSTEMS = 'systems',
 }
 
 export enum ArtDesignStation {
-  ART = 'art',
   DIGITAL = 'digitals',
   DESIGN = 'design',
   ANIMATION = 'animation',
+  AUDIO = 'audio',
+  GAMES = 'games',
+  PAINT = 'paint',
 }
 
 export enum MakerSpaceStation {
   CRAFT = 'craft',
+  PROTOTYPES = 'prototypes',
 }
 
 export enum SalesStation {
-  DIRECT_SALES = 'direct-sales',
-  BOOTH_SALES = 'booth-sales',
+  DIRECT_SALES = 'direct',
+  BOOTH_SALES = 'booth',
   NETWORK = 'network',
   MARKETING = 'marketing',
-  ONLINE_SALES = 'online-sales',
+  ONLINE_SALES = 'online',
   DISPATCHES = 'dispatches',
   PORTFOLIO = 'portfolio',
-  GALLERY_STORE = 'gallery-store',
+  GALLERY_STORE = 'shop',
   BOOKINGS = 'bookings',
 }
 
@@ -67,10 +65,9 @@ export enum PersonalStation {
   FAMILY = 'family',
   FOOD = 'food',
   HEALTH = 'health',
-  REWARDS = 'rewards',
-  TRANSPORT_P = 'transport-p',
-  RENT_P = 'rent-p',
-  OTHER_P = 'other-p',
+  EARNINGS = 'earnings',
+  OTHER = 'other',
+  GROWTH = 'growth',
 }
 
 export enum PrivateFileType {
@@ -98,6 +95,7 @@ export function generatePrivatePath(area: string, station: string, filename: str
 export function isValidPrivatePath(path: string): boolean {
   const validAreas = new Set([
     ...Object.values(BusinessArea).map((a) => r2PrivateAreaPrefix(a)),
+    ...LEGACY_AREA_VALUES,
     'private',
   ]);
   const pathParts = path.split('/').filter(Boolean);
@@ -113,9 +111,9 @@ export function getStationEnum(area: BusinessArea): object | null {
       return ResearchStation;
     case BusinessArea.DEV:
       return DevStation;
-    case BusinessArea.ART_DESIGN:
+    case BusinessArea.ART:
       return ArtDesignStation;
-    case BusinessArea.MAKER_SPACE:
+    case BusinessArea.WORKSHOP:
       return MakerSpaceStation;
     case BusinessArea.SALES:
       return SalesStation;
@@ -141,3 +139,5 @@ export function isResearchStation(value: string): value is ResearchStation {
 export function isSalesStation(value: string): value is SalesStation {
   return Object.values(SalesStation).includes(value as SalesStation);
 }
+import { LEGACY_AREA_VALUES } from '@/types/enums';
+

@@ -1,67 +1,84 @@
 // Human-readable labels for canonical kebab-case area / station slugs (KV & entities).
 // Same pattern as status-display-labels.ts — storage uses slugs; UI uses these maps.
 
-import type { Area, Station } from '@/types/type-aliases';
+import type { PersistedArea, PersistedStation } from '@/types/type-aliases';
 
-export const AREA_DISPLAY_LABEL: Record<Area, string> = {
+export const AREA_DISPLAY_LABEL: Record<PersistedArea, string> = {
   admin: 'Admin',
   research: 'Research',
   dev: 'Dev',
-  'art-design': 'Art/Design',
-  'maker-space': 'Makerspace',
+  art: 'Art',
+  workshop: 'Workshop',
   sales: 'Sales',
   personal: 'Personal',
+  'art-design': 'Art/Design',
+  'maker-space': 'Makerspace',
 };
 
-export const STATION_DISPLAY_LABEL: Record<Station, string> = {
+export const STATION_DISPLAY_LABEL: Record<PersistedStation, string> = {
   strategy: 'Strategy',
   finances: 'Finances',
   team: 'Team',
   inventory: 'Inventory',
   transport: 'Transport',
   rents: 'Rents',
-  partnerships: 'Partnerships',
   projects: 'Projects',
-  items: 'Items',
   library: 'Library',
+  education: 'Education',
+  classes: 'Classes',
+  systems: 'Systems',
+  paint: 'Paint',
+  digitals: 'Digitals',
+  design: 'Design',
+  animation: 'Animation',
+  audio: 'Audio',
+  games: 'Games',
+  craft: 'Craft',
+  prototypes: 'Prototypes',
+  direct: 'Direct',
+  booth: 'Booth',
+  network: 'Network',
+  marketing: 'Marketing',
+  online: 'Online',
+  portfolio: 'Portfolio',
+  dispatches: 'Dispatches',
+  shop: 'Shop',
+  bookings: 'Bookings',
+  family: 'Family',
+  food: 'Food',
+  health: 'Health',
+  earnings: 'Earnings',
+  other: 'Other',
+  growth: 'Growth',
+  partnerships: 'Partnerships',
+  items: 'Items',
   studies: 'Studies',
   processes: 'Processes',
   reviews: 'Reviews',
   ebooks: 'Ebooks',
   innovation: 'Innovation',
-  classes: 'Classes',
+  'apps-dev': 'Apps-Dev',
   'systems-dev': 'Systems-Dev',
+  'digital-art': 'Digital Art',
   art: 'Art',
-  digitals: 'Digitals',
-  design: 'Design',
-  animation: 'Animation',
-  craft: 'Craft',
   'direct-sales': 'Direct-Sales',
   'booth-sales': 'Booth-Sales',
-  network: 'Network',
-  marketing: 'Marketing',
   'online-sales': 'Online-Sales',
-  portfolio: 'Portfolio',
-  dispatches: 'Dispatches',
   'gallery-store': 'Gallery-Store',
-  bookings: 'Bookings',
-  family: 'Family',
-  food: 'Food',
-  health: 'Health',
   rewards: 'Rewards',
   'transport-p': 'Transport-P',
   'rent-p': 'Rent-P',
   'other-p': 'Other-P',
 };
 
-export function getAreaDisplayLabel(area: Area | string | undefined | null): string {
+export function getAreaDisplayLabel(area: PersistedArea | string | undefined | null): string {
   if (!area) return '';
-  if (area in AREA_DISPLAY_LABEL) return AREA_DISPLAY_LABEL[area as Area];
+  if (area in AREA_DISPLAY_LABEL) return AREA_DISPLAY_LABEL[area as PersistedArea];
   return String(area);
 }
 
-export function getStationDisplayLabel(station: Station | string | undefined | null): string {
+export function getStationDisplayLabel(station: PersistedStation | string | undefined | null): string {
   if (!station) return '';
-  if (station in STATION_DISPLAY_LABEL) return STATION_DISPLAY_LABEL[station as Station];
+  if (station in STATION_DISPLAY_LABEL) return STATION_DISPLAY_LABEL[station as PersistedStation];
   return String(station);
 }

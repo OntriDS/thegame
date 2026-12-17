@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/button';
 import { ClientAPI } from '@/lib/client-api';
 import { CompanyMonthlySummary, PersonalMonthlySummary } from '@/types/entities';
 import { BarChart3 } from 'lucide-react';
-import { BUSINESS_STRUCTURE } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE } from '@/types/enums';
 import { getCompanyAreas, getPersonalAreas } from '@/lib/utils/business-structure-utils';
+import { normalizePersistedFinancialStructure } from '@/lib/utils/business-structure-utils';
 import { MonthSelector } from '@/components/ui/month-selector';
 import { useMonthlySummary } from '@/lib/hooks/use-monthly-summary';
 import {
@@ -46,18 +47,18 @@ export default function DashboardsPage() {
       const monthNum = parseInt(mm, 10);
       const yearNum = 2000 + parseInt(yy, 10);
 
-      const records = await ClientAPI.getFinancialRecords(monthNum, yearNum);
+      const records = (await ClientAPI.getFinancialRecords(monthNum, yearNum)).map(normalizePersistedFinancialStructure);
 
       const companyRecords = records.filter(r => r.type === 'company');
       const personalRecords = records.filter(r => r.type === 'personal');
 
       // Aggregate
       const companyAreas = getCompanyAreas();
-      const companyStations = companyAreas.flatMap(area => (BUSINESS_STRUCTURE as any)[area] || []);
+      const companyStations = companyAreas.flatMap(area => (UNIVERSAL_STRUCTURE as any)[area] || []);
       const companyBreakdown = aggregateRecordsByStation(companyRecords, companyStations);
       const companyTotals = calculateTotals(companyBreakdown);
 
-      const personalStations = BUSINESS_STRUCTURE.personal;
+      const personalStations = UNIVERSAL_STRUCTURE.personal;
       const personalBreakdown = aggregateRecordsByStation(personalRecords, personalStations as any);
       const personalTotals = calculateTotals(personalBreakdown);
 

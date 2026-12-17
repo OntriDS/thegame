@@ -10,7 +10,7 @@ import { getPointTypeLabel } from '@/lib/constants/player-taxonomy-labels';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ChevronLeft, ChevronRight, Plus, Star, Zap, Brain, TrendingUp, Heart, Clock } from 'lucide-react';
-import { BUSINESS_STRUCTURE } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE, normalizePersistedStation } from '@/types/enums';
 import { AREA_COLORS, getStationColorClasses, TASK_STATUS_BADGE_COLORS, getStationColor, SOLID_COLOR_CLASSES } from '@/lib/constants/color-constants';
 import { getOccurrencesForRange, TaskOccurrence } from '@/lib/utils/recurrent-visualization-utils';
 
@@ -79,19 +79,20 @@ export default function WeeklySchedule({ tasks, onNewTask, onEditTask, onTaskUpd
 
     // Helper to get task card color based on Station -> Area mapping
     const getTaskColorClass = (task: Task) => {
+        const station = normalizePersistedStation(task.station) || task.station;
         // Find the area for this station
         let area: keyof typeof AREA_COLORS | undefined;
 
-        // Search in BUSINESS_STRUCTURE
-        for (const [key, stations] of Object.entries(BUSINESS_STRUCTURE)) {
-            if ((stations as readonly string[]).includes(task.station)) {
+        // Search in UNIVERSAL_STRUCTURE
+        for (const [key, stations] of Object.entries(UNIVERSAL_STRUCTURE)) {
+            if ((stations as readonly string[]).includes(station)) {
                 area = key as keyof typeof AREA_COLORS;
                 break;
             }
         }
 
         // Get color classes for card
-        return getStationColorClasses(task.station, area);
+        return getStationColorClasses(station, area);
     };
 
     // Helper to get status badge color (using centralized constants)
@@ -297,15 +298,16 @@ export default function WeeklySchedule({ tasks, onNewTask, onEditTask, onTaskUpd
         const colorData: Record<string, { minutes: number, stations: Set<string> }> = {};
 
         dayTasks.forEach(occ => {
+            const station = normalizePersistedStation(occ.task.station) || occ.task.station;
             let area: keyof typeof AREA_COLORS | undefined;
-            for (const [key, stations] of Object.entries(BUSINESS_STRUCTURE)) {
-                if ((stations as readonly string[]).includes(occ.task.station)) {
+            for (const [key, stations] of Object.entries(UNIVERSAL_STRUCTURE)) {
+                if ((stations as readonly string[]).includes(station)) {
                     area = key as keyof typeof AREA_COLORS;
                     break;
                 }
             }
 
-            const colorName = getStationColor(occ.task.station, area);
+            const colorName = getStationColor(station, area);
             const duration = differenceInMinutes(new Date(occ.end), new Date(occ.start));
 
             if (!colorData[colorName]) {
@@ -313,7 +315,7 @@ export default function WeeklySchedule({ tasks, onNewTask, onEditTask, onTaskUpd
             }
 
             colorData[colorName].minutes += Math.max(0, duration);
-            colorData[colorName].stations.add(occ.task.station);
+            colorData[colorName].stations.add(station);
         });
 
         const totalMinutes = MAX_WORK_HOURS * 60;

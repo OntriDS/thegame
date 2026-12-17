@@ -3,50 +3,108 @@
 // All enums and constants - single source of truth for application state
 
 // ============================================================================
-// BUSINESS STRUCTURE - Single source of truth for sections and stations
+// UNIVERSAL STRUCTURE - Single source of truth for areas and stations
 // ============================================================================
 
-/** Business Structure - single source of truth; values are kebab-case slugs for storage/API. */
-export const BUSINESS_STRUCTURE = {
-  admin: ['strategy', 'finances', 'team', 'inventory', 'transport', 'rents', 'partnerships', 'projects', 'items'],
-  research: ['library', 'studies', 'processes', 'reviews', 'ebooks', 'innovation', 'classes'],
-  dev: ['systems-dev'],
-  'art-design': ['art', 'digitals', 'design', 'animation'],
-  'maker-space': ['craft'],
-  sales: ['direct-sales', 'booth-sales', 'network', 'marketing', 'online-sales', 'portfolio', 'dispatches', 'gallery-store', 'bookings'],
-  personal: ['family', 'food', 'health', 'rewards', 'transport-p', 'rent-p', 'other-p'],
+/** Universal Structure - canonical area/station source; values are kebab-case slugs for storage/API. */
+export const UNIVERSAL_STRUCTURE = {
+  admin: ['strategy', 'finances', 'team', 'inventory', 'transport', 'rents', 'projects'],
+  research: ['library', 'education', 'classes'],
+  dev: ['systems'],
+  art: ['paint', 'digitals', 'design', 'animation', 'audio', 'games'],
+  workshop: ['craft', 'prototypes'],
+  sales: ['direct', 'booth', 'network', 'marketing', 'online', 'portfolio', 'dispatches', 'shop', 'bookings'],
+  personal: ['family', 'food', 'health', 'earnings', 'other', 'growth'],
 } as const;
 
 // Areas (top-level business areas)
-export const COMPANY_AREAS = ['admin', 'research', 'dev', 'art-design', 'maker-space', 'sales'] as const;
+export const COMPANY_AREAS = ['admin', 'research', 'dev', 'art', 'workshop', 'sales'] as const;
 export const PERSONAL_AREAS = ['personal'] as const;
 export const ALL_AREAS = [...COMPANY_AREAS, ...PERSONAL_AREAS] as const;
 
+/** Pre-migration slugs accepted by read paths while persisted records are reconciled. */
+export const LEGACY_AREA_VALUES = ['art-design', 'maker-space'] as const;
+export const LEGACY_STATION_VALUES = [
+  'partnerships', 'items', 'studies', 'processes', 'reviews', 'ebooks', 'innovation', 'apps-dev', 'systems-dev', 'digital-art',
+  'art', 'direct-sales', 'booth-sales', 'online-sales', 'gallery-store', 'rewards', 'transport-p', 'rent-p', 'other-p',
+] as const;
+
+/** Old area/station pairs and the canonical destination for read-time normalization. */
+export const LEGACY_STRUCTURE_MIGRATIONS = {
+  'admin/partnerships': { area: 'admin', station: 'strategy' },
+  'admin/items': { area: 'admin', station: 'inventory' },
+  'research/studies': { area: 'research', station: 'education' },
+  'research/ebooks': { area: 'research', station: 'education' },
+  'research/processes': { area: 'research', station: 'library' },
+  'research/reviews': { area: 'research', station: 'library' },
+  'research/innovation': { area: 'workshop', station: 'prototypes' },
+  'dev/systems-dev': { area: 'dev', station: 'systems' },
+  'art-design/art': { area: 'art', station: 'paint' },
+  'art-design/digital-art': { area: 'art', station: 'digitals' },
+  'maker-space/craft': { area: 'workshop', station: 'craft' },
+  'sales/direct-sales': { area: 'sales', station: 'direct' },
+  'sales/booth-sales': { area: 'sales', station: 'booth' },
+  'sales/online-sales': { area: 'sales', station: 'online' },
+  'sales/gallery-store': { area: 'sales', station: 'shop' },
+  'personal/rewards': { area: 'personal', station: 'earnings' },
+  'personal/transport-p': { area: 'admin', station: 'transport' },
+  'personal/rent-p': { area: 'admin', station: 'rents' },
+  'personal/other-p': { area: 'personal', station: 'other' },
+} as const;
+
+const LEGACY_AREA_RENAMES = {
+  'art-design': 'art',
+  'maker-space': 'workshop',
+} as const;
+
+export function normalizePersistedArea(area: string): Area | null {
+  if (Object.prototype.hasOwnProperty.call(UNIVERSAL_STRUCTURE, area)) return area as Area;
+  return (LEGACY_AREA_RENAMES as Record<string, Area>)[area] ?? null;
+}
+
+export function normalizePersistedStructure(area: string, station: string): { area: Area; station: Station } | null {
+  const migrated = LEGACY_STRUCTURE_MIGRATIONS[`${area}/${station}` as keyof typeof LEGACY_STRUCTURE_MIGRATIONS];
+  if (migrated) return migrated;
+
+  const canonicalArea = normalizePersistedArea(area);
+  if (!canonicalArea) return null;
+  const stations = UNIVERSAL_STRUCTURE[canonicalArea];
+  if (!stations || !stations.includes(station as never)) return null;
+  return { area: canonicalArea, station: station as Station };
+}
+
+export function normalizePersistedStation(station: string): Station | null {
+  const canonical = Object.values(UNIVERSAL_STRUCTURE).some((stations) => stations.includes(station as never));
+  if (canonical) return station as Station;
+  const match = Object.entries(LEGACY_STRUCTURE_MIGRATIONS).find(([key]) => key.endsWith(`/${station}`));
+  return match?.[1].station ?? null;
+}
+
 // Type exports
 export type Area = typeof ALL_AREAS[number];
-export type Station = typeof BUSINESS_STRUCTURE[Area][number];
+export type Station = typeof UNIVERSAL_STRUCTURE[Area][number];
 
 // ============================================================================
-// STATION CATEGORIES - Derived from BUSINESS_STRUCTURE for SearchableSelect
+// STATION CATEGORIES - Derived from UNIVERSAL_STRUCTURE for SearchableSelect
 // ============================================================================
 
-/** Station categories for SearchableSelect grouping - derived from BUSINESS_STRUCTURE */
+/** Station categories for SearchableSelect grouping - derived from UNIVERSAL_STRUCTURE */
 export const STATION_CATEGORIES = {
-  admin: BUSINESS_STRUCTURE.admin,
-  research: BUSINESS_STRUCTURE.research,
-  dev: BUSINESS_STRUCTURE.dev,
-  'art-design': BUSINESS_STRUCTURE['art-design'],
-  'maker-space': BUSINESS_STRUCTURE['maker-space'],
-  sales: BUSINESS_STRUCTURE.sales,
-  personal: BUSINESS_STRUCTURE.personal,
+  admin: UNIVERSAL_STRUCTURE.admin,
+  research: UNIVERSAL_STRUCTURE.research,
+  dev: UNIVERSAL_STRUCTURE.dev,
+  art: UNIVERSAL_STRUCTURE.art,
+  workshop: UNIVERSAL_STRUCTURE.workshop,
+  sales: UNIVERSAL_STRUCTURE.sales,
+  personal: UNIVERSAL_STRUCTURE.personal,
 } as const;
 
 /** Company areas shown on finance dashboard breakdown (excludes dev). */
 export const FINANCE_DASHBOARD_COMPANY_AREA_KEYS = [
   'admin',
   'research',
-  'art-design',
-  'maker-space',
+  'art',
+  'workshop',
   'sales',
 ] as const;
 
@@ -801,7 +859,7 @@ export enum LogEventType {
 // NOTE SYSTEM
 // ============================================================================
 
-/** Note color themes - mapped to business structure */
+/** Note color themes - mapped to Universal Structure */
 export enum NoteColor {
   WHITE = 'white',    // General, neutral
   ORANGE = 'orange',   // Ideas, creativity
@@ -961,5 +1019,5 @@ export const FOUNDER_PLAYER_ID = 'c83b2249-60a1-4b09-9874-5612f95c5da2';
 // NOTE SYSTEM TAGS
 // ============================================================================
 
-/** Available tags derived from business structure - DRY principle */
-export const NOTE_TAGS = Object.values(BUSINESS_STRUCTURE).flat();
+/** Available tags derived from Universal Structure - DRY principle */
+export const NOTE_TAGS = Object.values(UNIVERSAL_STRUCTURE).flat();

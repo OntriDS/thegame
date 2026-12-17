@@ -297,6 +297,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
         const isServiceOrItem = l.kind === "service" || l.kind === "item";
         const lineStation = String((l as any).station || '').trim().toLowerCase();
         const hasPartnerStation = [
+          'booth',
           'booth-sales',
           'partner-sales',
           'partner sales',
@@ -818,7 +819,7 @@ const BoothSalesView = forwardRef<BoothSalesViewHandle, BoothSalesViewProps>(
       // 1. Normalize partner attribution without persisting calculated shares.
       // The linked contract remains the authority for settlement percentages.
       const updatedLines = lines.map((line) => {
-        if (line.kind === "service" && line.station === "booth-sales") {
+        if (line.kind === "service" && (line.station === "booth" || line.station === "booth-sales")) {
           return {
             ...line,
             settlement: {

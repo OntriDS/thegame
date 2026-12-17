@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { CustomerCounterpartyRole, FinancialRecord, FinancialRecordCommandInputV1, Item, Site } from '@/types/entities';
 import {
-  BUSINESS_STRUCTURE,
+  UNIVERSAL_STRUCTURE,
   FinancialStatus
 } from '@/types/enums';
 import { getCompanyAreas, getPersonalAreas, isCompanyStation, isPersonalStation, getAreaForStation } from '@/lib/utils/business-structure-utils';
@@ -89,7 +89,7 @@ export default function FinancialsModal({ record, year, month, open, onOpenChang
     if (saved) return saved as Station;
     const area = getAreaForStation(station);
     if (!area) return 'strategy' as Station;
-    const categories = BUSINESS_STRUCTURE[area];
+    const categories = UNIVERSAL_STRUCTURE[area];
     return (categories && categories.length > 0 ? categories[0] : station) as Station;
   }, [getPreference]);
 
@@ -616,7 +616,7 @@ export default function FinancialsModal({ record, year, month, open, onOpenChang
 
   // Get available categories based on selected station
   const finrecStationArea = getAreaForStation(formData.station);
-  const availableCategories = finrecStationArea ? [...BUSINESS_STRUCTURE[finrecStationArea]] : [];
+  const availableCategories = finrecStationArea ? [...UNIVERSAL_STRUCTURE[finrecStationArea]] : [];
 
   return (
     <>

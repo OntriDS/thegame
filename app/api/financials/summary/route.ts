@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { getFinancialsForMonth, getAllFinancials } from '@/data-store/datastore';
 import { aggregateRecordsByStation, calculateTotals } from '@/lib/utils/financial-utils';
 import { getCompanyAreas } from '@/lib/utils/business-structure-utils';
-import { BUSINESS_STRUCTURE } from '@/types/enums';
+import { UNIVERSAL_STRUCTURE } from '@/types/enums';
 import { CompanyMonthlySummary, PersonalMonthlySummary } from '@/types/entities';
+import { normalizePersistedFinancialStructure } from '@/lib/utils/business-structure-utils';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,18 +29,18 @@ export async function GET(request: Request) {
         if (isNaN(month) || month < 1 || month > 12) month = adjustedNow.getMonth() + 1;
 
         // 2. Optimized Unified Fetching (Active + Archive)
-        const records = await getFinancialsForMonth(year, month);
+        const records = (await getFinancialsForMonth(year, month)).map(normalizePersistedFinancialStructure);
 
         const companyRecords = records.filter(r => r.type === 'company');
         const personalRecords = records.filter(r => r.type === 'personal');
 
         // Aggregate company records
-        const companyStations = getCompanyAreas().flatMap(area => BUSINESS_STRUCTURE[area]);
+        const companyStations = getCompanyAreas().flatMap(area => UNIVERSAL_STRUCTURE[area]);
         const companyBreakdown = aggregateRecordsByStation(companyRecords, companyStations);
         const companyTotals = calculateTotals(companyBreakdown);
 
         // Aggregate personal records
-        const personalStations = BUSINESS_STRUCTURE.personal;
+        const personalStations = UNIVERSAL_STRUCTURE.personal;
         const personalBreakdown = aggregateRecordsByStation(personalRecords, personalStations);
         const personalTotals = calculateTotals(personalBreakdown);
 
