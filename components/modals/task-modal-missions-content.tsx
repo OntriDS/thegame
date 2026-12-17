@@ -19,7 +19,7 @@ import {
 import { SmartSchedulerSubmodal } from './submodals/smart-scheduler-submodal';
 import { Task, Item, Site } from '@/types/entities';
 import { getPointsMetadata } from '@/lib/utils/points-utils';
-import { TaskType, TaskStatus, TaskPriority, ItemType, ItemStatus, EntityType, CharacterRole } from '@/types/enums';
+import { normalizePersistedStation, TaskType, TaskStatus, TaskPriority, ItemType, ItemStatus, EntityType, CharacterRole } from '@/types/enums';
 const getTaskProgress = (task: Task) => {
   const rawProgress = (task as any).progress;
   if (rawProgress && typeof rawProgress === 'object') {
@@ -214,7 +214,7 @@ export default function MissionTreeModalContent({
         existingTask.station != null && String(existingTask.station).trim() !== ''
           ? existingTask.station
           : (((getPreference('task-modal-last-station') as Station) || 'strategy') as Station);
-      setStation(rawStation);
+      setStation(normalizePersistedStation(rawStation) ?? 'strategy');
       setProgress(getTaskProgress(existingTask));
       // Dates are now stored as UTC, use directly
       setDueDate(execTask.schedule?.dueDate ? new Date(execTask.schedule.dueDate) : execTask.dueDate ? new Date(execTask.dueDate) : undefined);

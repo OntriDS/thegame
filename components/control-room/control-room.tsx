@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { MoveHandler } from 'react-arborist';
 import { Task } from '@/types/entities';
-import { TaskType } from '@/types/enums';
+import { normalizePersistedStation, TaskType } from '@/types/enums';
 import type { Station } from '@/types/type-aliases';
 import { reviveDates } from '@/lib/utils/date-parsers';;
 import { ClientAPI } from '@/lib/client-api';
@@ -219,7 +219,10 @@ export default function ControlRoom() {
 
       // Apply filters
       if (stationFilters.size > 0) {
-        tasks = tasks.filter(task => stationFilters.has(task.station));
+        tasks = tasks.filter(task => {
+          const station = normalizePersistedStation(task.station);
+          return station !== null && stationFilters.has(station);
+        });
       }
       const newTree = buildTaskTree(tasks);
       setTree(newTree);

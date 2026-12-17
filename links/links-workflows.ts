@@ -523,21 +523,35 @@ export async function processFinancialEffects(fin: FinancialRecordRuntime): Prom
     }));
   }
 
-  // Create FINREC_ITEM link for items created from the canonical financial
-  // production plan. Legacy root output fields are no longer authoritative.
+  // Create FINREC_ITEM link for the selected or created Item in the canonical
+  // financial production plan. Legacy root output fields are no longer authoritative.
   const productionPlan = fin.context?.productionPlan;
-  if (productionPlan?.outputItemType && productionPlan.outputQuantity) {
-    // Remove previous FINREC_ITEM links to avoid duplicates when switching items
+  if ((productionPlan?.outputItemId || productionPlan?.outputItemType) && productionPlan?.outputQuantity) {
+    let createdItem: Item | undefined;
+
+    if (productionPlan.outputItemId && productionPlan.isNewItem !== true) {
+      createdItem = await getItemById(productionPlan.outputItemId);
+      if (!createdItem) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_NOT_FOUND: selected Item ${productionPlan.outputItemId} does not exist; no FINREC_ITEM link was created.`);
+      }
+      if (productionPlan.outputItemType && createdItem.type !== productionPlan.outputItemType) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_TYPE_MISMATCH: selected Item ${productionPlan.outputItemId} is type ${createdItem.type}, not ${productionPlan.outputItemType}.`);
+      }
+    }
+
+    if (!createdItem && !productionPlan.outputItemId) {
+      const recordItems = await getItemsBySourceRecordId(fin.id);
+      createdItem = recordItems.find(item => item.type === productionPlan.outputItemType);
+    }
+
+    if (!createdItem) {
+      throw new Error(`FINANCIAL_ITEM_LINK_TARGET_MISSING: no Item is available for Financial ${fin.id}.`);
+    }
+
+    // Validate the target before replacing any existing FINREC_ITEM links.
     const existingItemLinks = existingLinks.filter(link => link.linkType === LinkType.FINREC_ITEM);
     for (const link of existingItemLinks) {
       promises.push(removeLink(link.id));
-    }
-
-    let createdItem: Item | undefined;
-
-    if (!createdItem) {
-      const recordItems = await getItemsBySourceRecordId(fin.id);
-      createdItem = recordItems.find(item => item.type === productionPlan.outputItemType);
     }
 
     if (createdItem) {

@@ -102,7 +102,8 @@ export async function onFinancialUpsert(financial: FinancialRecordRuntime, previ
     const sideEffects: Promise<void>[] = [];
 
     // Item creation from emissary fields - on record creation
-    if (financial.context?.productionPlan?.outputItemType && financial.context.productionPlan?.outputQuantity) {
+    const itemPlan = financial.context?.productionPlan;
+    if ((itemPlan?.outputItemId || itemPlan?.outputItemType) && itemPlan.outputQuantity) {
       sideEffects.push(
         (async () => {
           const itemEffectKey = EffectKeys.sideEffect('financial', financial.id, 'itemCreated');

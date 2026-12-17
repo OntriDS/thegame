@@ -532,6 +532,9 @@ export default function FinancialsModal({ record, year, month, open, onOpenChang
       ...(formData.outputItemType || formData.outputItemName
         ? {
             productionPlan: {
+              ...(formData.outputItemId && !formData.isNewItem
+                ? { outputItemId: formData.outputItemId }
+                : {}),
               outputItemType: formData.outputItemType || undefined,
               outputQuantity: formData.outputQuantity || undefined,
               outputUnitCost: toMoney(formData.outputUnitCost),

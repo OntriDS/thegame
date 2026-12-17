@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/modal-toggle-tooltip';
 import { Task, Item, Site } from '@/types/entities';
 import { getPointsMetadata } from '@/lib/utils/points-utils';
-import { TaskType, TaskStatus, TaskPriority, ItemType, ItemStatus, EntityType, CharacterRole, RecurrentFrequency } from '@/types/enums';
+import { normalizePersistedStation, TaskType, TaskStatus, TaskPriority, ItemType, ItemStatus, EntityType, CharacterRole, RecurrentFrequency } from '@/types/enums';
 const getTaskFrequencyConfig = (task: Task) => task.context?.recurrence?.frequencyConfig;
 const getTaskProgress = (task: Task) => {
   const rawProgress = (task as any).progress;
@@ -219,7 +219,7 @@ export default function RecurrentTreeModalContent({
         existingTask.station != null && String(existingTask.station).trim() !== ''
           ? existingTask.station
           : (((getPreference('task-modal-last-station') as Station) || 'strategy') as Station);
-      setStation(rawStation);
+      setStation(normalizePersistedStation(rawStation) ?? 'strategy');
       setProgress(getTaskProgress(existingTask));
       // Convert UTC midnight dates back to local for display
       const execTask = existingTask as any;

@@ -1283,6 +1283,39 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
     schemaVersion: entityData.schemaVersion ?? EntitySchemaVersion.V1,
     version: entityData.version ?? 0,
   } as FinancialRecord;
+  const itemPlan = financialNorm.context?.productionPlan;
+  const hasItemIntent = Boolean(itemPlan && Object.keys(itemPlan).length > 0);
+  if (hasItemIntent) {
+    if (!Number.isInteger(itemPlan?.outputQuantity) || (itemPlan?.outputQuantity ?? 0) < 1) {
+      throw new Error('FINANCIAL_ITEM_PLAN_INVALID: outputQuantity must be a positive integer.');
+    }
+    if (itemPlan?.outputItemId && itemPlan.isNewItem === true) {
+      throw new Error('FINANCIAL_ITEM_PLAN_INVALID: outputItemId cannot be combined with isNewItem=true.');
+    }
+    if (itemPlan?.isNewItem === false && !itemPlan.outputItemId) {
+      throw new Error('FINANCIAL_ITEM_PLAN_INVALID: isNewItem=false requires outputItemId.');
+    }
+    if (itemPlan?.outputItemId) {
+      const selectedItem = await repoGetItemById(itemPlan.outputItemId);
+      if (!selectedItem) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_NOT_FOUND: selected Item ${itemPlan.outputItemId} does not exist.`);
+      }
+      if (itemPlan.outputItemType && selectedItem.type !== itemPlan.outputItemType) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_TYPE_MISMATCH: selected Item ${itemPlan.outputItemId} is type ${selectedItem.type}, not ${itemPlan.outputItemType}.`);
+      }
+      if (itemPlan.outputItemSubType && selectedItem.subItemType !== itemPlan.outputItemSubType) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_SUBTYPE_MISMATCH: selected Item ${itemPlan.outputItemId} has subtype ${selectedItem.subItemType ?? 'none'}, not ${itemPlan.outputItemSubType}.`);
+      }
+      const explicitSiteId = [suppliedRelations.targetSiteId, suppliedRelations.siteId]
+        .find((siteId) => typeof siteId === 'string' && siteId.trim() && !['none', 'None'].includes(siteId.trim()));
+      const existingSiteIds = new Set((selectedItem.stock ?? []).map((stockPoint) => stockPoint.siteId));
+      if (!explicitSiteId && existingSiteIds.size > 1) {
+        throw new Error(`FINANCIAL_ITEM_SITE_REQUIRED: selected Item ${itemPlan.outputItemId} has stock at multiple sites; specify the destination site.`);
+      }
+    } else if (!itemPlan?.outputItemType) {
+      throw new Error('FINANCIAL_ITEM_PLAN_INVALID: a new Item requires outputItemType.');
+    }
+  }
   const previous = await repoGetFinancialById(financialNorm.id);
   const relationsProvided = Boolean(rawFinancial.__financialRelations);
   const commandRelations: FinancialRecordRelationInput = {

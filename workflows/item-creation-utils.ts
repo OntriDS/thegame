@@ -192,6 +192,8 @@ export async function createItemFromTask(task: Task): Promise<Item | null> {
 export async function createItemFromRecord(record: FinancialRecordRuntime): Promise<Item | null> {
   try {
     const plan = record.context?.productionPlan;
+    const outputItemId = plan?.outputItemId;
+    const isNewItem = plan?.isNewItem ?? !outputItemId;
     const outputItemType = plan?.outputItemType ?? (record as any).outputItemType;
     const outputItemSubType = plan?.outputItemSubType ?? (record as any).outputItemSubType;
     const outputQuantity = Number(plan?.outputQuantity ?? (record as any).outputQuantity ?? 1);
@@ -213,45 +215,51 @@ export async function createItemFromRecord(record: FinancialRecordRuntime): Prom
 
     const resolvedOwnerCharacterId = getFinancialCounterpartyId(record);
 
-    if (record.outputItemId && !record.isNewItem) {
-      console.log(`[createItemFromRecord] Existing item detected (outputItemId=${record.outputItemId}) - updating stock`);
-      const existingItem = await getItemById(record.outputItemId);
-      if (existingItem) {
-        const destinationSiteId =
-          (isValidSite(record.targetSiteId) ? record.targetSiteId as string :
-            (isValidSite(record.siteId) ? record.siteId as string : null)) ||
-          existingItem.stock?.[0]?.siteId ||
-          '';
-
-        const quantityToAdd = outputQuantity;
-        const updatedStock = Array.isArray(existingItem.stock)
-          ? existingItem.stock.map(stockPoint => ({ ...stockPoint }))
-          : [];
-
-        const stockIndex = updatedStock.findIndex(stockPoint => stockPoint.siteId === destinationSiteId);
-        if (stockIndex >= 0) {
-          updatedStock[stockIndex].quantity += quantityToAdd;
-        } else {
-          updatedStock.push({
-            siteId: destinationSiteId,
-            quantity: quantityToAdd
-          });
-        }
-
-        const updatedItem: Item = {
-          ...existingItem,
-          stock: updatedStock,
-          updatedAt: getUTCNow(),
-        };
-
-        const savedItem = await upsertItem(updatedItem);
-        console.log(`[createItemFromRecord] ✅ Incremented existing item stock: ${savedItem.id} (+${quantityToAdd} at ${destinationSiteId})`);
-        return savedItem;
-      } else {
-        console.warn(`[createItemFromRecord] outputItemId=${record.outputItemId} not found. Falling back to new item creation.`);
-      }
+    if (outputItemId && isNewItem) {
+      throw new Error('FINANCIAL_ITEM_SELECTION_INVALID: productionPlan.outputItemId cannot be combined with isNewItem=true.');
     }
 
+    if (!isNewItem) {
+      if (!outputItemId) {
+        throw new Error('FINANCIAL_ITEM_SELECTION_INVALID: isNewItem=false requires productionPlan.outputItemId.');
+      }
+      if (!Number.isInteger(outputQuantity) || outputQuantity < 1) {
+        throw new Error('FINANCIAL_ITEM_SELECTION_INVALID: outputQuantity must be a positive integer.');
+      }
+      const existingItem = await getItemById(outputItemId);
+      if (!existingItem) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_NOT_FOUND: selected Item ${outputItemId} does not exist; no replacement Item was created.`);
+      }
+      if (outputItemType && existingItem.type !== outputItemType) {
+        throw new Error(`FINANCIAL_ITEM_SELECTION_TYPE_MISMATCH: selected Item ${outputItemId} is type ${existingItem.type}, not ${outputItemType}.`);
+      }
+
+      const explicitSiteId =
+        (isValidSite(record.targetSiteId) ? record.targetSiteId as string :
+          (isValidSite(record.siteId) ? record.siteId as string : null));
+      const existingSiteIds = [...new Set((existingItem.stock ?? []).map((stockPoint) => stockPoint.siteId))];
+      if (!explicitSiteId && existingSiteIds.length > 1) {
+        throw new Error(`FINANCIAL_ITEM_SITE_REQUIRED: selected Item ${outputItemId} has stock at multiple sites; specify the destination site.`);
+      }
+      const destinationSiteId = explicitSiteId || existingSiteIds[0] || 'none';
+      const updatedStock = Array.isArray(existingItem.stock)
+        ? existingItem.stock.map(stockPoint => ({ ...stockPoint }))
+        : [];
+      const stockIndex = updatedStock.findIndex(stockPoint => stockPoint.siteId === destinationSiteId);
+      if (stockIndex >= 0) {
+        updatedStock[stockIndex].quantity += outputQuantity;
+      } else {
+        updatedStock.push({ siteId: destinationSiteId, quantity: outputQuantity });
+      }
+
+      const savedItem = await upsertItem({ ...existingItem, stock: updatedStock, updatedAt: getUTCNow() });
+      console.log(`[createItemFromRecord] ✅ Incremented existing item stock: ${savedItem.id} (+${outputQuantity} at ${destinationSiteId})`);
+      return savedItem;
+    }
+
+    if (!Number.isInteger(outputQuantity) || outputQuantity < 1) {
+      throw new Error('FINANCIAL_ITEM_SELECTION_INVALID: outputQuantity must be a positive integer.');
+    }
     if (!outputItemType) {
       console.error('Cannot create item: outputItemType is required');
       return null;
@@ -313,6 +321,7 @@ export async function createItemFromRecord(record: FinancialRecordRuntime): Prom
     return createdItem;
   } catch (error) {
     console.error('Error creating item from record:', error);
+    if (error instanceof Error && /^(FINANCIAL_ITEM_SELECTION_|FINANCIAL_ITEM_SITE_)/.test(error.message)) throw error;
     return null;
   }
 }

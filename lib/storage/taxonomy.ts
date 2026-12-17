@@ -139,5 +139,4 @@ export function isResearchStation(value: string): value is ResearchStation {
 export function isSalesStation(value: string): value is SalesStation {
   return Object.values(SalesStation).includes(value as SalesStation);
 }
-import { LEGACY_AREA_VALUES } from '@/types/enums';
 
