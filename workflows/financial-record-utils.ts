@@ -355,6 +355,7 @@ function coerceSaleFinrecDate(sale: Sale, fallback: Date): Date {
   return resolveCanonicalSaleTimelineDate(
     {
       doneAt: sale.lifecycle?.doneAt,
+      chargedAt: sale.lifecycle?.chargedAt,
       saleDate: sale.saleDate ?? sale.createdAt,
       createdAt: sale.createdAt,
     },

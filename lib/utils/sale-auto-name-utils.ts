@@ -6,6 +6,7 @@ import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 export type SaleTimelineFields = {
   doneAt?: Date | string | null;
+  chargedAt?: Date | string | null;
   saleDate?: Date | string | null;
   createdAt?: Date | string | null;
 };
@@ -20,7 +21,7 @@ function timelinePartToDate(raw: unknown): Date | null {
 }
 
 /**
- * Single timeline for titles & finrec period: **doneAt → saleDate → createdAt → fallback**.
+ * Single timeline for titles & finrec period: **doneAt → chargedAt → saleDate → createdAt → fallback**.
  * Fallback should be a sane draft default (e.g. `new Date()`) only when all are missing.
  */
 export function resolveCanonicalSaleTimelineDate(
@@ -28,7 +29,7 @@ export function resolveCanonicalSaleTimelineDate(
   fallback: Date
 ): Date {
   if (!input) return fallback;
-  for (const key of ['doneAt', 'saleDate', 'createdAt'] as const) {
+  for (const key of ['doneAt', 'chargedAt', 'saleDate', 'createdAt'] as const) {
     const d = timelinePartToDate(input[key]);
     if (d) return d;
   }

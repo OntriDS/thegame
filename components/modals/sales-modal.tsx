@@ -295,7 +295,7 @@ export default function SalesModal({
     [sites]
   );
 
-  /** doneAt → saleDate → createdAt (draft: form `saleDate` / now) — matches finrec + timeline. */
+  /** doneAt → chargedAt → saleDate → createdAt (draft: form `saleDate` / now) — matches finrec + timeline. */
   const getTimelineDateForAutoName = useCallback((): Date => {
     const fallback =
       saleDate instanceof Date && Number.isFinite(saleDate.getTime()) ? saleDate : new Date();
@@ -303,12 +303,13 @@ export default function SalesModal({
     return resolveCanonicalSaleTimelineDate(
       {
         doneAt: localDoneAt ?? sale.lifecycle?.doneAt,
+        chargedAt: sale.lifecycle?.chargedAt,
         saleDate,
         createdAt: sale.createdAt,
       },
       fallback
     );
-  }, [sale?.id, sale?.lifecycle?.doneAt, sale?.createdAt, saleDate, localDoneAt]);
+  }, [sale?.id, sale?.lifecycle?.doneAt, sale?.lifecycle?.chargedAt, sale?.createdAt, saleDate, localDoneAt]);
 
   useLayoutEffect(() => {
     if (!open) {
@@ -510,6 +511,7 @@ export default function SalesModal({
       const timelineAt = resolveCanonicalSaleTimelineDate(
         {
           doneAt: sale.lifecycle?.doneAt,
+          chargedAt: sale.lifecycle?.chargedAt,
           saleDate: sale.saleDate,
           createdAt: sale.createdAt,
         },
@@ -844,12 +846,12 @@ export default function SalesModal({
   useEffect(() => {
     if (!open || !sale?.id) return;
     const at = resolveCanonicalSaleTimelineDate(
-      { doneAt: sale.lifecycle?.doneAt, saleDate: sale.saleDate, createdAt: sale.createdAt },
+      { doneAt: sale.lifecycle?.doneAt, chargedAt: sale.lifecycle?.chargedAt, saleDate: sale.saleDate, createdAt: sale.createdAt },
       new Date()
     );
     const defaultName = buildAutoSaleName(sale.type, sale.siteId || 'none', at, sites);
     setIsNameCustom(Boolean(sale.name?.trim()) && sale.name.trim() !== defaultName);
-  }, [open, sale?.id, sale?.name, sale?.type, sale?.siteId, sale?.saleDate, sale?.lifecycle?.doneAt, sale?.createdAt, sites]);
+  }, [open, sale?.id, sale?.name, sale?.type, sale?.siteId, sale?.saleDate, sale?.lifecycle?.doneAt, sale?.lifecycle?.chargedAt, sale?.createdAt, sites]);
 
   const handleSave = async (overrideSale?: Sale, force: boolean = false) => {
     if (isSaving) return;
