@@ -27,6 +27,7 @@ export const STATION_DISPLAY_LABEL: Record<PersistedStation, string> = {
   education: 'Education',
   classes: 'Classes',
   systems: 'Systems',
+  web3: 'Web3',
   paint: 'Paint',
   digitals: 'Digitals',
   design: 'Design',

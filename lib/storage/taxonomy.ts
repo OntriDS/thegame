@@ -33,6 +33,7 @@ export enum ResearchStation {
 
 export enum DevStation {
   SYSTEMS = 'systems',
+  WEB3 = 'web3',
 }
 
 export enum ArtDesignStation {

@@ -10,7 +10,7 @@
 export const UNIVERSAL_STRUCTURE = {
   admin: ['strategy', 'finances', 'team', 'inventory', 'transport', 'rents', 'projects'],
   research: ['library', 'education', 'classes'],
-  dev: ['systems'],
+  dev: ['systems', 'web3'],
   art: ['paint', 'digitals', 'design', 'animation', 'audio', 'games'],
   workshop: ['craft', 'prototypes'],
   sales: ['direct', 'booth', 'network', 'marketing', 'online', 'portfolio', 'dispatches', 'shop', 'bookings'],
