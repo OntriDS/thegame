@@ -476,51 +476,88 @@ export async function processFinancialEffects(fin: FinancialRecordRuntime): Prom
 
   const promises: Promise<any>[] = [];
 
-  // Replace old role-less FINREC_CHARACTER links with the canonical
-  // relationship-bearing form.
+  // Reconcile Financial relation links without changing IDs for unchanged
+  // relationships. Legacy or duplicate links are replaced only as needed.
   if (relationsProvided) {
-    for (const link of existingLinks.filter((l) => l.linkType === LinkType.FINREC_CHARACTER)) {
-      promises.push(removeLink(link.id));
-    }
+    const existingSiteLinks = existingLinks.filter((link) => link.linkType === LinkType.FINREC_SITE);
+    const desiredSiteLinks = [
+      relations.siteId ? { siteId: relations.siteId, relationship: 'source-site' } : null,
+      relations.targetSiteId && relations.targetSiteId !== relations.siteId
+        ? { siteId: relations.targetSiteId, relationship: 'target-site' }
+        : null,
+    ].filter((link): link is { siteId: string; relationship: string } => Boolean(link));
+    const preservedSiteLinks = new Set<any>();
 
-    for (const link of existingLinks.filter((l) => l.linkType === LinkType.FINREC_SITE)) {
-      promises.push(removeLink(link.id));
-    }
-  }
+    for (const desired of desiredSiteLinks) {
+      const matchingLink = existingSiteLinks.find((link) =>
+        !preservedSiteLinks.has(link) &&
+        link.source?.type === EntityType.FINANCIAL &&
+        link.source.id === fin.id &&
+        link.target?.type === EntityType.SITE &&
+        link.target.id === desired.siteId &&
+        link.relationship === desired.relationship
+      );
 
-  if (relationsProvided && relations.siteId) {
-    const l = makeLink(LinkType.FINREC_SITE, { type: EntityType.FINANCIAL, id: fin.id }, { type: EntityType.SITE, id: relations.siteId }, 'source-site');
-    promises.push(createLink(l));
-  }
-  if (relationsProvided && relations.targetSiteId && relations.targetSiteId !== relations.siteId) {
-    const l = makeLink(LinkType.FINREC_SITE, { type: EntityType.FINANCIAL, id: fin.id }, { type: EntityType.SITE, id: relations.targetSiteId }, 'target-site');
-    promises.push(createLink(l));
-  }
-
-  // FINREC_CHARACTER link
-  if (relationsProvided && financialCounterpartyId) {
-    const l = makeLink(
-      LinkType.FINREC_CHARACTER,
-      { type: EntityType.FINANCIAL, id: fin.id },
-      { type: EntityType.CHARACTER, id: financialCounterpartyId },
-      getFinancialCounterpartyRole(fin) === 'beneficiary' ? 'beneficiary' : 'customer'
-    );
-    promises.push(createLink(l).then(async (wasCreated) => {
-      if (wasCreated) {
-        const character = await getCharacterById(financialCounterpartyId);
-
-        // Log in character log (customer transacted)
-        await appendEntityLog(EntityType.CHARACTER, financialCounterpartyId, LogEventType.TRANSACTED, {
-          name: character?.name || 'Unknown Character',
-          roles: character?.roles || [],
-          financialId: fin.id,
-          financialName: fin.name,
-          type: fin.type,
-          cost: fin.cost,
-          revenue: fin.revenue
-        });
+      if (matchingLink) {
+        preservedSiteLinks.add(matchingLink);
+      } else {
+        promises.push(createLink(makeLink(
+          LinkType.FINREC_SITE,
+          { type: EntityType.FINANCIAL, id: fin.id },
+          { type: EntityType.SITE, id: desired.siteId },
+          desired.relationship
+        )));
       }
-    }));
+    }
+
+    for (const link of existingSiteLinks) {
+      if (!preservedSiteLinks.has(link)) {
+        promises.push(removeLink(link.id));
+      }
+    }
+
+    const desiredCharacterRelationship = !financialCounterpartyId
+      ? null
+      : getFinancialCounterpartyRole(fin) === 'beneficiary' ? 'beneficiary' : 'customer';
+    const existingCharacterLinks = existingLinks.filter((link) => link.linkType === LinkType.FINREC_CHARACTER);
+    const preservedCharacterLink = existingCharacterLinks.find((link) =>
+      link.source?.type === EntityType.FINANCIAL &&
+      link.source.id === fin.id &&
+      link.target?.type === EntityType.CHARACTER &&
+      link.target.id === financialCounterpartyId &&
+      link.relationship === desiredCharacterRelationship
+    );
+
+    for (const link of existingCharacterLinks) {
+      if (link !== preservedCharacterLink) {
+        promises.push(removeLink(link.id));
+      }
+    }
+
+    if (financialCounterpartyId && desiredCharacterRelationship && !preservedCharacterLink) {
+      const characterLink = makeLink(
+        LinkType.FINREC_CHARACTER,
+        { type: EntityType.FINANCIAL, id: fin.id },
+        { type: EntityType.CHARACTER, id: financialCounterpartyId },
+        desiredCharacterRelationship
+      );
+      promises.push(createLink(characterLink).then(async (wasCreated) => {
+        if (wasCreated) {
+          const character = await getCharacterById(financialCounterpartyId);
+
+          // Log only when a new relationship is actually created.
+          await appendEntityLog(EntityType.CHARACTER, financialCounterpartyId, LogEventType.TRANSACTED, {
+            name: character?.name || 'Unknown Character',
+            roles: character?.roles || [],
+            financialId: fin.id,
+            financialName: fin.name,
+            type: fin.type,
+            cost: fin.cost,
+            revenue: fin.revenue
+          });
+        }
+      }));
+    }
   }
 
   // Create FINREC_ITEM link for the selected or created Item in the canonical
