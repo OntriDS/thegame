@@ -588,7 +588,8 @@ export async function updateItemsCreatedByRecord(
 
 export async function updateFinancialRecordsFromSale(
   sale: Sale,
-  previousSale?: Sale
+  previousSale?: Sale,
+  options: { throwOnError?: boolean } = {}
 ): Promise<void> {
   try {
     console.log(`[updateFinancialRecordsFromSale] Updating financial records for sale: ${sale.name}`);
@@ -663,6 +664,7 @@ export async function updateFinancialRecordsFromSale(
     }
   } catch (error) {
     console.error(`[updateFinancialRecordsFromSale] Error updating financial records:`, error);
+    if (options.throwOnError) throw error;
   }
 }
 
