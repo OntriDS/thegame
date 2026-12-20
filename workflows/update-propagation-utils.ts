@@ -3,7 +3,7 @@
 // Comprehensive update propagation across ALL entity relationships
 
 import type { Task, Item, Sale, FinancialRecord, FinancialRecordRuntime, Character, Player } from '@/types/entities';
-import { EntityType, TaskStatus, CharacterRole, LinkType, SaleType, SaleStatus } from '@/types/enums';
+import { EntityType, TaskStatus, CharacterRole, LinkType, SaleType, SaleStatus, FinancialStatus } from '@/types/enums';
 import { deleteEffectClaim, isEffectCompleted, acquireEffectClaim, resolveEffectClaim } from '@/lib/domain/effects/effect-claim-store';
 import { EffectClaimStatus } from '@/types/enums';
 import { EffectKeys } from '@/data-store/keys';
