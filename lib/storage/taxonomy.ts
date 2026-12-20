@@ -42,7 +42,7 @@ export enum ArtDesignStation {
   ANIMATION = 'animation',
   AUDIO = 'audio',
   GAMES = 'games',
-  PAINT = 'paint',
+  ARTWORLD = 'artworld',
 }
 
 export enum MakerSpaceStation {
@@ -109,10 +109,12 @@ export function normalizePrivatePath(path: string): string {
   }
 
   if (normalized.startsWith('art-design/art/')) {
-    normalized = replacePrefix(normalized, 'art-design/art', 'art/paint');
+    normalized = replacePrefix(normalized, 'art-design/art', 'art/artworld');
   } else {
     normalized = replacePrefix(normalized, 'art-design', 'art');
   }
+
+  normalized = replacePrefix(normalized, 'art/paint', 'art/artworld');
 
   const aliases: Array<[string, string]> = [
     ['dev/systems-dev', 'dev/systems'],

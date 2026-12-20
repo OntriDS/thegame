@@ -2,6 +2,10 @@ import 'server-only';
 
 import { S3Client } from '@aws-sdk/client-s3';
 
+function bucketName(value: string | undefined, fallback: string): string {
+  return value?.trim().replace(/^\/+|\/+$/g, '') || fallback;
+}
+
 const s3Client = new S3Client({
   region: 'auto',
   endpoint: process.env.R2_ENDPOINT,
@@ -12,8 +16,8 @@ const s3Client = new S3Client({
 });
 
 export const R2_BUCKETS = {
-  PUBLIC: process.env.R2_PUBLIC_BUCKET || 'akiles-ecosystem-media',
-  PRIVATE: process.env.R2_PRIVATE_BUCKET || 'thegame-media',
+  PUBLIC: bucketName(process.env.R2_PUBLIC_BUCKET, 'akiles-ecosystem-media'),
+  PRIVATE: bucketName(process.env.R2_PRIVATE_BUCKET, 'thegame-media'),
 } as const;
 
 export function getBucketForPath(path: string): string {

@@ -11,7 +11,7 @@ export const UNIVERSAL_STRUCTURE = {
   admin: ['strategy', 'finances', 'team', 'inventory', 'transport', 'rents', 'projects'],
   research: ['library', 'education', 'classes'],
   dev: ['systems', 'web3'],
-  art: ['paint', 'digitals', 'design', 'animation', 'audio', 'games'],
+  art: ['artworld', 'digitals', 'design', 'animation', 'audio', 'games'],
   workshop: ['craft', 'prototypes'],
   sales: ['direct', 'booth', 'network', 'marketing', 'online', 'portfolio', 'dispatches', 'shop', 'bookings'],
   personal: ['family', 'food', 'health', 'earnings', 'other', 'growth'],
@@ -26,7 +26,7 @@ export const ALL_AREAS = [...COMPANY_AREAS, ...PERSONAL_AREAS] as const;
 export const LEGACY_AREA_VALUES = ['art-design', 'maker-space'] as const;
 export const LEGACY_STATION_VALUES = [
   'partnerships', 'items', 'studies', 'processes', 'reviews', 'ebooks', 'innovation', 'apps-dev', 'systems-dev', 'digital-art',
-  'art', 'direct-sales', 'booth-sales', 'online-sales', 'gallery-store', 'rewards', 'transport-p', 'rent-p', 'other-p',
+  'art', 'paint', 'direct-sales', 'booth-sales', 'online-sales', 'gallery-store', 'rewards', 'transport-p', 'rent-p', 'other-p',
 ] as const;
 
 /** Old area/station pairs and the canonical destination for read-time normalization. */
@@ -39,7 +39,8 @@ export const LEGACY_STRUCTURE_MIGRATIONS = {
   'research/reviews': { area: 'research', station: 'library' },
   'research/innovation': { area: 'workshop', station: 'prototypes' },
   'dev/systems-dev': { area: 'dev', station: 'systems' },
-  'art-design/art': { area: 'art', station: 'paint' },
+  'art-design/art': { area: 'art', station: 'artworld' },
+  'art/paint': { area: 'art', station: 'artworld' },
   'art-design/digital-art': { area: 'art', station: 'digitals' },
   'maker-space/craft': { area: 'workshop', station: 'craft' },
   'sales/direct-sales': { area: 'sales', station: 'direct' },
