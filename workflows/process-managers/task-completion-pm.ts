@@ -4,7 +4,7 @@
 // - Step outcomes are recorded in the workflow execution
 
 import type { WorkflowExecutionV1, Task, StepOutcomeV1 } from '@/types/entities';
-import { WorkflowStatus, EffectClaimStatus, EntityType } from '@/types/enums';
+import { WorkflowStatus, EffectClaimStatus, EntityType, TaskType } from '@/types/enums';
 import { saveWorkflowExecution } from '@/data-store/workflow-store';
 import {
   getTaskById,
@@ -38,6 +38,9 @@ export class TaskCompletionProcessManager {
 
       if (!task) {
         throw new Error(`Task ${taskId} not found`);
+      }
+      if (task.type === TaskType.MISSION_GROUP || task.type === TaskType.RECURRENT_GROUP) {
+        throw new Error(`Structural Task group ${task.id} cannot run completion effects; complete a concrete Task occurrence instead.`);
       }
 
       // Initialize step outcomes if not present

@@ -780,6 +780,14 @@ export async function uncompleteTask(taskId: string, previousTerminalTask?: Task
 
     if (!task) return;
 
+    // Groups are containers, never completed occurrences. If a malformed or
+    // legacy write reaches this workflow, do not reverse effects that may
+    // belong to an occurrence previously stored under this ID.
+    if (task.type === TaskType.MISSION_GROUP || task.type === TaskType.RECURRENT_GROUP) {
+      console.error(`[uncompleteTask] Refusing destructive rollback for structural group ${taskId}`);
+      return;
+    }
+
     const leftDoneOrCollected =
       previousTerminalTask &&
       (previousTerminalTask.status === TaskStatus.DONE ||

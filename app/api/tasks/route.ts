@@ -3,7 +3,7 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { v4 as uuid } from 'uuid';
 import type { Task, TaskCommandInputV1 } from '@/types/entities';
-import { TaskType, TaskStatus, TaskPriority } from '@/types/enums';
+import { TaskType, TaskStatus, TaskPriority, LinkType, EntityType } from '@/types/enums';
 import { getAllTasks, getActiveTasks, upsertTask, getTasksForMonth, getTaskById } from '@/data-store/datastore';
 import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
 // UTC STANDARDIZATION: Using new UTC utilities
@@ -13,6 +13,7 @@ import { hasNonZeroTaskPoints, validateTaskRewardStatus } from '@/lib/task-rewar
 import { getAutomationTaskId, getRegisteredAutomation } from '@/workflows/automation/automation-registry';
 import { entityNameValidationError } from '@/lib/utils/entity-name';
 import { normalizeTaskCounterpartyCommand } from '@/lib/utils/task-counterparty-command';
+import { getLinksFor } from '@/links/link-registry';
 
 /** Automation is a persistent runnable definition. Its implementation is selected by the server registry. */
 function validateAutomationDefinition(taskBody: Record<string, any>): { error: string } | null {
@@ -267,6 +268,38 @@ export async function POST(req: NextRequest) {
         error: 'This registered Automation Task already exists. Edit the existing task instead of creating another.',
         taskId: id,
       }, { status: 409 });
+    }
+    // A structural group cannot silently replace an existing occurrence.
+    // The normalization below clears completion state, which the task
+    // workflow treats as uncompletion and uses to reverse completion effects.
+    if (isStructuralGroup) {
+      const hasNonZeroFinancialIntent = (context: Task['context'] | undefined) =>
+        ['costIntent', 'revenueIntent'].some((key) => {
+          const amount = context?.financialIntent?.[key as 'costIntent' | 'revenueIntent'];
+          return amount != null && Number(amount.minorUnits) !== 0;
+        });
+      const requestedFinancialIntent = hasNonZeroFinancialIntent(taskBody.context);
+      const existingFinancialIntent = hasNonZeroFinancialIntent(existingTask?.context);
+      const existingLinks = existingTask
+        ? await getLinksFor({ type: EntityType.TASK, id })
+        : [];
+      const hasFinancialLink = existingLinks.some((link) =>
+        link.linkType === LinkType.TASK_FINREC || link.linkType === LinkType.FINREC_TASK
+      );
+      const hasOccurrenceState = Boolean(existingTask) && (
+        existingTask!.status !== TaskStatus.NONE ||
+        Boolean(existingTask!.lifecycle?.doneAt || existingTask!.lifecycle?.collectedAt) ||
+        Boolean(existingTask!.schedule?.dueDate || existingTask!.schedule?.scheduledStart || existingTask!.schedule?.scheduledEnd) ||
+        existingFinancialIntent ||
+        hasFinancialLink
+      );
+      if (requestedFinancialIntent || hasOccurrenceState) {
+        return NextResponse.json({
+          error: 'Structural Task groups cannot carry financial intent or replace an existing Task occurrence. Keep occurrence financials on an executable Task or perform an explicit domain repair first.',
+          code: 'TASK_GROUP_CONVERSION_REQUIRES_DOMAIN_REPAIR',
+          taskId: id,
+        }, { status: 409 });
+      }
     }
     let parentId = taskBody.parentId;
 
