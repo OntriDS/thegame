@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
         linkType: linkType as LinkType,
         source: { type: source.type as EntityType, id: source.id },
         target: { type: target.type as EntityType, id: target.id },
-        ...(typeof linkInput.relationship === 'string' && linkInput.relationship
+        ...(typeof linkInput?.relationship === 'string' && linkInput.relationship
           ? { relationship: linkInput.relationship }
           : {}),
         createdAt: new Date().toISOString(),
