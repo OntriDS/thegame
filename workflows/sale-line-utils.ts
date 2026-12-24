@@ -443,6 +443,7 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
             const d = v instanceof Date ? v : new Date(v as string);
             return Number.isFinite(d.getTime()) ? d : null;
           };
+          const charged = toValid(sale.lifecycle?.chargedAt); if (charged) return charged;
           if (isCollected) { const c = toValid(sale.lifecycle?.collectedAt); if (c) return c; }
           const done = toValid(sale.lifecycle?.doneAt); if (done) return done;
           const sd = toValid(sale.saleDate); if (sd) return sd;

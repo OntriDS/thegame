@@ -691,8 +691,7 @@ export async function updateItemsFromSale(
       }
     }
 
-    // Sold-item clones + archive/month indexes + extra SOLD logs: ensureSoldItemEntities (sale.workflow).
-    // Here we only sync numeric/price fields on the line's item when lines change vs previous sale.
+    // Sale line values belong on the sold-item entity. Never mark the live inventory row as sold.
     for (const line of sale.lines || []) {
       if (line.kind === 'item' && 'itemId' in line && line.itemId) {
         const lineId = line.lineId || line.itemId;
@@ -706,20 +705,27 @@ export async function updateItemsFromSale(
           continue;
         }
 
-        const { stripToInventoryBaseForLine } = await import('./sale-line-utils');
-        const baseItemId = stripToInventoryBaseForLine(line.itemId, lineId);
-        const item = await getItemById(baseItemId);
-        if (!item) {
-          console.warn(`[updateItemsFromSale] Item not found: ${baseItemId}`);
+        // Sold rows are the only rows that carry sale-specific values. A line can
+        // still point at the inventory row when a new clone is about to be made;
+        // ensureSoldItemEntities creates that clone from the sale line values.
+        if (!line.itemId.includes('-sold-')) {
+          console.log(`[updateItemsFromSale] Line still points at inventory; sold row will be created by sale workflow: ${line.itemId}`);
+          continue;
+        }
+        const item = await getItemById(line.itemId);
+        if (!item || item.status !== 'sold' || item.sourceRecordId !== sale.id) {
+          console.warn(`[updateItemsFromSale] Sold item not found or not owned by sale ${sale.id}: ${line.itemId}`);
           continue;
         }
 
         const lineValue = linePrice * (line.quantity || 0);
+        const chargedAt = sale.lifecycle?.chargedAt;
+        const soldAt = chargedAt ? new Date(chargedAt) : item.context?.soldAt;
         const updatedItem = {
           ...item,
           context: {
             ...item.context,
-            soldAt: item.context?.soldAt || (sale.lifecycle?.doneAt || sale.createdAt || sale.saleDate || getUTCNow()),
+            ...(soldAt ? { soldAt } : {}),
           },
           pricing: {
             ...item.pricing,
