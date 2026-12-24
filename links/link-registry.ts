@@ -140,6 +140,130 @@ export async function removeLink(linkId: string): Promise<void> {
   await kvDel(key);
 }
 
+/**
+ * Repair every endpoint-index reference for one exact Link ID. When the Link
+ * row exists, rebuild its expected memberships after validating its current
+ * endpoints. When the row is absent, remove stale memberships for that ID.
+ */
+export async function repairLinkIndexes(linkId: string): Promise<{
+  linkFound: boolean;
+  repaired: boolean;
+  membershipsAdded: number;
+  membershipsRemoved: number;
+  reason?: string;
+}> {
+  const id = typeof linkId === 'string' ? linkId.trim() : '';
+  if (!id) throw new Error('linkId is required.');
+
+  const link = await kvGet<Link>(buildLinkKey(id));
+  const indexKeys = await kvScan(ENTITY_INDEX_PREFIX, MAX_INDEX_KEYS + 1);
+  if (indexKeys.length > MAX_INDEX_KEYS) {
+    throw new Error(`Link index repair exceeded the ${MAX_INDEX_KEYS} index-key safety limit.`);
+  }
+
+  const globalKey = buildLinksGlobalIndexKey();
+  if (!link) {
+    let membershipsRemoved = 0;
+    const membershipRows = await mapBatched(indexKeys, 50, async (indexKey) => ({
+      indexKey,
+      hasId: (await kvSMembers(indexKey)).includes(id),
+    }));
+    for (const row of membershipRows) {
+      if (!row.hasId) continue;
+      await kvSRem(row.indexKey, id);
+      membershipsRemoved += 1;
+    }
+    if ((await kvSMembers(globalKey)).includes(id)) {
+      await kvSRem(globalKey, id);
+      membershipsRemoved += 1;
+    }
+    return { linkFound: false, repaired: true, membershipsAdded: 0, membershipsRemoved };
+  }
+
+  const source = link.source;
+  const target = link.target;
+  if (!source?.type || !source?.id || !target?.type || !target?.id || !link.linkType) {
+    return {
+      linkFound: true,
+      repaired: false,
+      membershipsAdded: 0,
+      membershipsRemoved: 0,
+      reason: 'Persisted Link row is malformed; remove or correct the Link explicitly before repairing indexes.',
+    };
+  }
+
+  const validation = await validateLink(link.linkType, source, target, link.relationship);
+  if (!validation.isValid) {
+    return {
+      linkFound: true,
+      repaired: false,
+      membershipsAdded: 0,
+      membershipsRemoved: 0,
+      reason: validation.reason || 'Persisted Link failed canonical validation.',
+    };
+  }
+
+  const expected = new Set([
+    buildLinksIndexKey(source.type, source.id),
+    buildLinksIndexKey(target.type, target.id),
+  ]);
+  let membershipsAdded = 0;
+  let membershipsRemoved = 0;
+  const membershipRows = await mapBatched(indexKeys, 50, async (indexKey) => ({
+    indexKey,
+    hasId: (await kvSMembers(indexKey)).includes(id),
+  }));
+  for (const row of membershipRows) {
+    if (!row.hasId) continue;
+    if (expected.has(row.indexKey)) continue;
+    await kvSRem(row.indexKey, id);
+    membershipsRemoved += 1;
+  }
+
+  for (const indexKey of expected) {
+    if (!(await kvSMembers(indexKey)).includes(id)) {
+      await kvSAdd(indexKey, id);
+      membershipsAdded += 1;
+    }
+  }
+  if (!(await kvSMembers(globalKey)).includes(id)) {
+    await kvSAdd(globalKey, id);
+    membershipsAdded += 1;
+  }
+  return { linkFound: true, repaired: true, membershipsAdded, membershipsRemoved };
+}
+
+/** Remove one exact Link row and any endpoint/global index references to it. */
+export async function removeLinkAndIndexes(linkId: string): Promise<{
+  linkFound: boolean;
+  membershipsRemoved: number;
+}> {
+  const id = typeof linkId === 'string' ? linkId.trim() : '';
+  if (!id) throw new Error('linkId is required.');
+  const linkFound = !!(await kvGet<Link>(buildLinkKey(id)));
+  const indexKeys = await kvScan(ENTITY_INDEX_PREFIX, MAX_INDEX_KEYS + 1);
+  if (indexKeys.length > MAX_INDEX_KEYS) {
+    throw new Error(`Link removal exceeded the ${MAX_INDEX_KEYS} index-key safety limit.`);
+  }
+  let membershipsRemoved = 0;
+  const membershipRows = await mapBatched(indexKeys, 50, async (indexKey) => ({
+    indexKey,
+    hasId: (await kvSMembers(indexKey)).includes(id),
+  }));
+  for (const row of membershipRows) {
+    if (!row.hasId) continue;
+    await kvSRem(row.indexKey, id);
+    membershipsRemoved += 1;
+  }
+  const globalKey = buildLinksGlobalIndexKey();
+  if ((await kvSMembers(globalKey)).includes(id)) {
+    await kvSRem(globalKey, id);
+    membershipsRemoved += 1;
+  }
+  await kvDel(buildLinkKey(id));
+  return { linkFound, membershipsRemoved };
+}
+
 export async function getAllLinks(): Promise<Link[]> {
   const globalKey = buildLinksGlobalIndexKey();
   let ids = await kvSMembers(globalKey);

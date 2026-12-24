@@ -32,7 +32,7 @@ export function makeLink(linkType: LinkType, source: { type: EntityType; id: str
 }
 
 
-export async function processLinkEntity(entity: any, entityType: EntityType): Promise<void> {
+export async function processLinkEntity(entity: any, entityType: EntityType, previousEntity?: any): Promise<void> {
   switch (entityType) {
     case EntityType.TASK:
       await processTaskEffects(entity as Task);
@@ -44,7 +44,7 @@ export async function processLinkEntity(entity: any, entityType: EntityType): Pr
       await processSaleEffects(entity as Sale);
       break;
     case EntityType.FINANCIAL:
-      await processFinancialEffects(entity as FinancialRecordRuntime);
+      await processFinancialEffects(entity as FinancialRecordRuntime, previousEntity as FinancialRecordRuntime | undefined);
       break;
     case EntityType.CHARACTER:
       await processCharacterEffects(entity as Character);
@@ -467,7 +467,7 @@ export async function processSaleEffects(sale: Sale): Promise<void> {
   await Promise.all(promises);
 }
 
-export async function processFinancialEffects(fin: FinancialRecordRuntime): Promise<void> {
+export async function processFinancialEffects(fin: FinancialRecordRuntime, previousFinancial?: FinancialRecordRuntime): Promise<void> {
   const financialCounterpartyId = getFinancialCounterpartyId(fin);
   const relations = fin.__financialRelations || {};
   const relationsProvided = Boolean(fin.__financialRelationsProvided);
@@ -560,10 +560,15 @@ export async function processFinancialEffects(fin: FinancialRecordRuntime): Prom
     }
   }
 
-  // Create FINREC_ITEM link for the selected or created Item in the canonical
-  // financial production plan. Legacy root output fields are no longer authoritative.
+  // Reconcile item effects when a Financial is first created or its plan
+  // changes. Re-running item resolution on every metadata-only edit makes an
+  // unrelated name/notes update fail for legacy plans whose target was never
+  // recorded, even when a canonical FINREC_ITEM link already exists.
   const productionPlan = fin.context?.productionPlan;
-  if ((productionPlan?.outputItemId || productionPlan?.outputItemType) && productionPlan?.outputQuantity) {
+  const previousProductionPlan = previousFinancial?.context?.productionPlan;
+  const itemPlanChanged = !previousFinancial ||
+    JSON.stringify(productionPlan ?? null) !== JSON.stringify(previousProductionPlan ?? null);
+  if (itemPlanChanged && (productionPlan?.outputItemId || productionPlan?.outputItemType) && productionPlan?.outputQuantity) {
     let createdItem: Item | undefined;
 
     if (productionPlan.outputItemId && productionPlan.isNewItem !== true) {

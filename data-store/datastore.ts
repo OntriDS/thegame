@@ -1382,7 +1382,7 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
   }
 
   if (!options?.skipLinkEffects) {
-    await processLinkEntity(runtimeFinancial, EntityType.FINANCIAL);
+    await processLinkEntity(runtimeFinancial, EntityType.FINANCIAL, previousRuntime);
   }
 
   return saved;
