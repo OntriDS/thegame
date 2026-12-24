@@ -3,6 +3,7 @@
 // Links system (Rosetta Stone pattern) — persist and query links (KV). Each link connects exactly two entities.
 import 'server-only';
 
+import { createHash } from 'node:crypto';
 import { LinkType, EntityType } from '@/types/enums';
 import type { Link } from '@/types/entities';
 import { kvGet, kvSet, kvDel, kvSAdd, kvSRem, kvSMembers, kvScan, kvMGet } from '@/lib/utils/kv';
@@ -10,6 +11,18 @@ import { buildDataKey, buildLinkKey, buildLinksGlobalIndexKey, buildLinksIndexKe
 import { validateLink } from './link-validation';
 
 const LINK_MGET_CHUNK = 500;
+const MAX_LINKS = 5000;
+const MAX_INDEX_KEYS = 20000;
+const LINK_KEY_PREFIX = buildLinkKey('');
+const ENTITY_INDEX_PREFIX = 'thegame:index:links:by-entity:';
+
+async function mapBatched<T, R>(items: T[], batchSize: number, operation: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = [];
+  for (let index = 0; index < items.length; index += batchSize) {
+    results.push(...await Promise.all(items.slice(index, index + batchSize).map(operation)));
+  }
+  return results;
+}
 
 async function canonicalizePlayerFinancialLink(link: Link): Promise<Link> {
   if (link.linkType !== LinkType.PLAYER_FINREC) return link;
@@ -75,6 +88,39 @@ async function mgetLinksByKeys(linkKeys: string[]): Promise<Link[]> {
   return merged;
 }
 
+function sameLinkIdentity(a: Link, b: Link): boolean {
+  return a.linkType === b.linkType &&
+    a.source?.type === b.source?.type && a.source?.id === b.source?.id &&
+    a.target?.type === b.target?.type && a.target?.id === b.target?.id &&
+    (a.relationship || '') === (b.relationship || '');
+}
+
+function deterministicEnsureLinkId(link: Link): string {
+  const namespace = Buffer.from('6ba7b8109dad11d180b400c04fd430c8', 'hex');
+  const identity = [
+    link.linkType,
+    link.source.type,
+    link.source.id,
+    link.target.type,
+    link.target.id,
+    link.relationship || '',
+  ].join('\u0000');
+  const digest = createHash('sha1').update(namespace).update(identity).digest();
+  digest[6] = (digest[6] & 0x0f) | 0x50;
+  digest[8] = (digest[8] & 0x3f) | 0x80;
+  const hex = digest.subarray(0, 16).toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function findPersistedIdentityMatches(link: Link): Promise<Link[]> {
+  const keys = await kvScan(LINK_KEY_PREFIX, 2000);
+  if (keys.length > MAX_LINKS) {
+    throw new Error(`Link identity check exceeded the ${MAX_LINKS} persisted-link safety limit.`);
+  }
+  const persisted = await mgetLinksByKeys(keys);
+  return persisted.filter((candidate) => sameLinkIdentity(candidate, link));
+}
+
 export async function createLink(link: Link, options?: { skipValidation?: boolean }): Promise<boolean> {
   link = await canonicalizePlayerFinancialLink(link);
 
@@ -115,6 +161,56 @@ export async function createLink(link: Link, options?: { skipValidation?: boolea
   await kvSAdd(buildLinksGlobalIndexKey(), link.id);
   
   return true; // Link was created
+}
+
+/**
+ * Ensure one exact relationship exists without depending on a possibly broken
+ * endpoint index. Existing persisted Links are found by scanning Link rows;
+ * newly ensured Links use a deterministic UUID so concurrent retries write the
+ * same row instead of creating distinct Link IDs.
+ */
+export async function ensureLink(link: Link): Promise<{
+  created: boolean;
+  linkId: string;
+  duplicateLinkIds: string[];
+  indexRepair?: { membershipsAdded: number; membershipsRemoved: number };
+}> {
+  const canonical = await canonicalizePlayerFinancialLink(link);
+  const matches = await findPersistedIdentityMatches(canonical);
+  if (matches.length > 0) {
+    const [existing, ...duplicates] = matches;
+    const indexes = await repairLinkIndexes(existing.id);
+    if (!indexes.repaired) {
+      throw new Error(`Existing matching Link ${existing.id} failed repair validation: ${indexes.reason || 'unknown validation failure'}`);
+    }
+    return {
+      created: false,
+      linkId: existing.id,
+      duplicateLinkIds: duplicates.map((candidate) => candidate.id),
+      indexRepair: { membershipsAdded: indexes.membershipsAdded, membershipsRemoved: indexes.membershipsRemoved },
+    };
+  }
+
+  const ensured = {
+    ...canonical,
+    id: deterministicEnsureLinkId(canonical),
+  };
+  const created = await createLink(ensured);
+  if (created) {
+    return { created: true, linkId: ensured.id, duplicateLinkIds: [] };
+  }
+
+  // A concurrently created conventional Link may have won createLink's
+  // endpoint-index check. Resolve and return that persisted ID explicitly.
+  const afterCreateMatches = await findPersistedIdentityMatches(ensured);
+  if (afterCreateMatches.length === 0) {
+    throw new Error('Link creation reported an existing relationship, but no matching persisted Link could be read back.');
+  }
+  return {
+    created: false,
+    linkId: afterCreateMatches[0].id,
+    duplicateLinkIds: afterCreateMatches.slice(1).map((candidate) => candidate.id),
+  };
 }
 
 export async function getLinksFor(entity: { type: EntityType; id: string }, timing?: { measure?: <T>(name: string, operation: () => Promise<T>) => Promise<T> }): Promise<Link[]> {

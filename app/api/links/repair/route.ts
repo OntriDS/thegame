@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdminOrM2MAuth } from '@/lib/api-auth';
-import { createLink, repairLinkIndexes, removeLinkAndIndexes } from '@/links/link-registry';
+import { ensureLink, repairLinkIndexes, removeLinkAndIndexes } from '@/links/link-registry';
 import { EntityType, LinkType } from '@/types/enums';
 
 export const dynamic = 'force-dynamic';
@@ -51,8 +51,8 @@ export async function POST(req: NextRequest) {
           : {}),
         createdAt: new Date().toISOString(),
       };
-      const created = await createLink(link);
-      return NextResponse.json({ success: true, created, linkId: created ? link.id : null });
+      const result = await ensureLink(link);
+      return NextResponse.json({ success: true, ...result });
     }
 
     if (operation === 'remove') {
