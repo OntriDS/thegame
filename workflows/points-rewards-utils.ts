@@ -3,11 +3,11 @@ import type { Player, PlayerRewardsV1, PointAmountV1, Rewards } from '@/types/en
 import { getPlayerById, getCharacterById, upsertPlayer } from '@/data-store/datastore';
 import { makeLink } from '@/links/links-workflows';
 import { createLink, getLinksFor } from '@/links/link-registry';
-import { LinkType, EntityType, FOUNDER_PLAYER_ID } from '@/types/enums';
-import { appendPlayerPointsLog } from './entities-logging';
+import { LinkType, EntityType, FOUNDER_PLAYER_ID, LogEventType } from '@/types/enums';
+import { appendPlayerPointsLog, getMonthKeyFromTimestamp } from './entities-logging';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { kvEval } from '@/lib/utils/kv';
-import { buildDataKey } from '@/data-store/keys';
+import { buildDataKey, buildLogMonthKey, buildLogMonthsIndexKey } from '@/data-store/keys';
 
 export interface PlayerPointsEffectClaim {
   idempotencyKey: string;
@@ -30,6 +30,9 @@ async function applyPlayerPointsMutation(
   const playerKey = buildDataKey(EntityType.PLAYER, playerId);
   const claimKey = `thegame:effect:${effectClaim.idempotencyKey}`;
   const now = getUTCNow().toISOString();
+  const monthKey = getMonthKeyFromTimestamp(now);
+  const playerLogKey = buildLogMonthKey(EntityType.PLAYER, monthKey);
+  const playerLogMonthsKey = buildLogMonthsIndexKey(EntityType.PLAYER);
   const result = await kvEval<number>(`
     local claimRaw = redis.call('GET', KEYS[2])
     if not claimRaw then return -1 end
@@ -78,13 +81,35 @@ async function applyPlayerPointsMutation(
     player.totalPoints = nil
     redis.call('SET', KEYS[1], cjson.encode(player))
 
+    -- Match upsertPlayer's POINTS_CHANGED side effect in the same atomic write.
+    local changedLog = {
+      id = 'points-changed-' .. ARGV[6],
+      event = ARGV[7],
+      entityId = ARGV[1],
+      totalPoints = balance.historic,
+      points = balance.current,
+      description = 'Total points: XP=' .. tostring(balance.current.xp) .. ', RP=' .. tostring(balance.current.rp) .. ', FP=' .. tostring(balance.current.fp) .. ', HP=' .. tostring(balance.current.hp),
+      timestamp = ARGV[5]
+    }
+    redis.call('LPUSH', KEYS[3], cjson.encode(changedLog))
+    redis.call('SADD', KEYS[4], ARGV[8])
+
     claim.status = 'completed'
     claim.resultRef = {type = 'player', id = ARGV[1]}
     claim.errorCode = nil
     claim.updatedAt = ARGV[5]
     redis.call('SET', KEYS[2], cjson.encode(claim))
     return 1
-  `, [playerKey, claimKey], [playerId, effectClaim.leaseToken, mutation, JSON.stringify(points), now]);
+  `, [playerKey, claimKey, playerLogKey, playerLogMonthsKey], [
+    playerId,
+    effectClaim.leaseToken,
+    mutation,
+    JSON.stringify(points),
+    now,
+    effectClaim.idempotencyKey,
+    LogEventType.POINTS_CHANGED,
+    monthKey,
+  ]);
 
   if (result === -5) throw new Error('rewardPointsToPlayer: insufficient pending points for this source reward.');
   if (result === -2) throw new Error(`Player ${playerId} not found while applying task points.`);
