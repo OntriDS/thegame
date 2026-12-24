@@ -7,7 +7,7 @@ import { CharacterRole, EntityType, LogEventType, TaskStatus, TaskType, ItemStat
 import type { CustomerCounterpartyRole, Task, WorkflowExecutionV1 } from '@/types/entities';
 import { executeWorkflow } from '../coordinator';
 import { appendEntityLog, updateEntityLeanFields, removeLogEntriesAcrossMonths } from '../entities-logging';
-import { acquireEffectClaim, resolveEffectClaim, deleteEffectClaim, deleteEffectClaimsByPrefix, isEffectCompleted } from '@/lib/domain/effects/effect-claim-store';
+import { acquireEffectClaim, getEffectClaim, getLegacyEffectClaim, resolveEffectClaim, deleteEffectClaim, deleteEffectClaimsByPrefix, isEffectCompleted } from '@/lib/domain/effects/effect-claim-store';
 import { EffectKeys, buildMonthIndexKey, buildArchiveMonthsKey } from '@/data-store/keys';
 import {
   getTaskById,
@@ -405,10 +405,15 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
     }
 
     const pointsRewardedEffectKey = EffectKeys.sideEffect('task', outputsTask.id, 'pointsRewarded');
-    const rewardAlreadyCompleted = await isEffectCompleted(pointsRewardedEffectKey);
-    const collectClaim = rewardAlreadyCompleted
-      ? null
-      : await acquireEffectClaim({ idempotencyKey: pointsRewardedEffectKey, ownerId: `task-collect-${task.id}-${randomUUID()}`, commandId: `collect-${task.id}`, leaseSeconds: 60 });
+    const existingRewardClaim = await getEffectClaim(pointsRewardedEffectKey);
+    const rewardAlreadyCompleted = existingRewardClaim?.status === EffectClaimStatus.COMPLETED;
+    const completedWithReceipt = rewardAlreadyCompleted &&
+      existingRewardClaim?.resultRef?.type === EntityType.PLAYER;
+    const collectClaim = completedWithReceipt
+      ? existingRewardClaim
+      : rewardAlreadyCompleted
+        ? null
+        : await acquireEffectClaim({ idempotencyKey: pointsRewardedEffectKey, ownerId: `task-collect-${task.id}-${randomUUID()}`, commandId: `collect-${task.id}`, leaseSeconds: 60 });
 
     if (collectClaim) {
       if (!(await taskHasLifecycleEvent(outputsTask.id, 'collected'))) {
@@ -430,8 +435,41 @@ export async function onTaskUpsert(task: Task, previousTask?: Task): Promise<voi
             errorCode: 'TASK_OWNER_PLAYER_UNRESOLVED',
           });
         } else {
-          await rewardPointsToPlayer(playerId, outputsTask.context?.rewardIntent?.points, outputsTask.id, EntityType.TASK, collectedAt);
-          await resolveEffectClaim({ idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken, status: EffectClaimStatus.COMPLETED });
+          const stagingKey = EffectKeys.sideEffect('task', outputsTask.id, 'pointsStaged');
+          const stageClaim = await getEffectClaim(stagingKey);
+          const stageReceiptMatchesPlayer = stageClaim?.status === EffectClaimStatus.COMPLETED &&
+            stageClaim.resultRef?.type === EntityType.PLAYER &&
+            stageClaim.resultRef.id === playerId;
+          const taskPlayerLinkExists = (await getLinksFor({ type: EntityType.TASK, id: outputsTask.id })).some(link =>
+            link.linkType === 'TASK_PLAYER' &&
+            link.relationship === 'points-earned' &&
+            link.target.type === EntityType.PLAYER &&
+            link.target.id === playerId
+          );
+
+          if (!stageReceiptMatchesPlayer && !taskPlayerLinkExists) {
+            const legacyStageClaim = await getLegacyEffectClaim(stagingKey);
+            const errorCode = legacyStageClaim
+              ? 'TASK_POINTS_STAGE_REQUIRES_RECONCILIATION'
+              : 'TASK_POINTS_STAGE_NOT_CONFIRMED';
+            console.warn(`[onTaskUpsert] Cannot vest Task points without source-specific staging evidence (${outputsTask.id}); leaving the effect retryable.`);
+            await resolveEffectClaim({
+              idempotencyKey: pointsRewardedEffectKey,
+              leaseToken: collectClaim.leaseToken,
+              status: EffectClaimStatus.FAILED_RETRYABLE,
+              errorCode,
+            });
+          } else {
+            await rewardPointsToPlayer(
+              playerId,
+              outputsTask.context?.rewardIntent?.points,
+              outputsTask.id,
+              EntityType.TASK,
+              collectedAt,
+              { idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken },
+            );
+            await resolveEffectClaim({ idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken, status: EffectClaimStatus.COMPLETED });
+          }
         }
       } else {
         await resolveEffectClaim({ idempotencyKey: pointsRewardedEffectKey, leaseToken: collectClaim.leaseToken, status: EffectClaimStatus.COMPLETED });

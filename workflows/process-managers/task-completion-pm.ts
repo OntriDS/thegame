@@ -15,6 +15,8 @@ import { getLinksFor } from '@/links/link-registry';
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import {
   acquireEffectClaim,
+  getEffectClaim,
+  getLegacyEffectClaim,
   reopenCompletedClaimWithoutResult,
   resolveEffectClaim,
 } from '@/lib/domain/effects/effect-claim-store';
@@ -22,7 +24,7 @@ import {
 // Business logic imports
 import { createFinancialRecordFromTask } from '../financial-record-utils';
 import { createItemFromTask } from '../item-creation-utils';
-import { stagePointsForPlayer } from '../points-rewards-utils';
+import { ensureTaskPointsLink, stagePointsForPlayer } from '../points-rewards-utils';
 import { EffectKeys } from '@/data-store/keys';
 
 import { resolveTaskOwnerPlayerId } from '../task-player-resolution';
@@ -102,6 +104,16 @@ export class TaskCompletionProcessManager {
       return;
     }
 
+    const points = task.context.rewardIntent.points;
+    if (![points.hp, points.fp, points.rp, points.xp].some(value => Number(value || 0) !== 0)) {
+      execution.stepOutcomes[stepName] = {
+        step: stepName,
+        state: 'skipped',
+        completedAt: getUTCNow(),
+      };
+      return;
+    }
+
     const effectKey = EffectKeys.sideEffect('task', task.id, 'pointsStaged');
 
     const ownerPlayerId = await resolveTaskOwnerPlayerId(task);
@@ -123,7 +135,30 @@ export class TaskCompletionProcessManager {
       };
       return;
     }
-    await reopenCompletedClaimWithoutResult(effectKey);
+
+    const previousClaim = await getEffectClaim(effectKey);
+    if (
+      previousClaim?.status === EffectClaimStatus.COMPLETED &&
+      previousClaim.resultRef?.type === EntityType.PLAYER &&
+      previousClaim.resultRef.id === ownerPlayerId
+    ) {
+      await ensureTaskPointsLink(ownerPlayerId, task.id);
+      execution.stepOutcomes[stepName] = {
+        step: stepName,
+        state: 'completed',
+        effectClaimKey: effectKey,
+        completedAt: getUTCNow(),
+      };
+      return;
+    }
+    if (previousClaim?.status === EffectClaimStatus.COMPLETED) {
+      throw new Error(`Task points staging needs reconciliation because its completed claim has no Player receipt (${task.id})`);
+    }
+
+    const legacyStageClaim = await getLegacyEffectClaim(effectKey);
+    if (legacyStageClaim) {
+      throw new Error(`Task points staging needs reconciliation because only legacy stage evidence exists (${task.id})`);
+    }
     
     // Acquire effect claim with lease token
     const claim = await acquireEffectClaim({
@@ -141,32 +176,17 @@ export class TaskCompletionProcessManager {
 
     try {
       console.log(`[TaskCompletionPM] Staging points for task ${task.id}`);
-      await stagePointsForPlayer(ownerPlayerId, task.context.rewardIntent.points, task.id, EntityType.TASK);
-      
-      // Resolve claim with lease token
-      const resolved = await resolveEffectClaim({
+      const staged = await stagePointsForPlayer(ownerPlayerId, points, task.id, EntityType.TASK, undefined, {
         idempotencyKey: effectKey,
         leaseToken: claim.leaseToken,
-        status: EffectClaimStatus.COMPLETED,
       });
-
-      if (resolved) {
-        execution.stepOutcomes[stepName] = {
-          step: stepName,
-          state: 'completed',
-          effectClaimKey: effectKey,
-          completedAt: getUTCNow(),
-        };
-      } else {
-        // Lease token mismatch: another workflow took over
-        execution.stepOutcomes[stepName] = {
-          step: stepName,
-          state: 'failed-retryable',
-          effectClaimKey: effectKey,
-          errorCode: 'LEASE_TOKEN_MISMATCH',
-          completedAt: getUTCNow(),
-        };
-      }
+      if (!staged) throw new Error(`Cannot stage Task points: recipient Player or points are invalid (${task.id})`);
+      execution.stepOutcomes[stepName] = {
+        step: stepName,
+        state: 'completed',
+        effectClaimKey: effectKey,
+        completedAt: getUTCNow(),
+      };
     } catch (error: any) {
       // Resolve as failed-retryable
       await resolveEffectClaim({

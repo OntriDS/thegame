@@ -4,7 +4,7 @@
 // Reads: LRANGE (paginated, scoped to one month)
 // Edit/Delete: read-modify-write on monthly list (rare operations, ~50 entries)
 
-import { kvLPush, kvLRange, kvSAdd, kvSMembers, kvDel, kvLSet } from '@/lib/utils/kv';
+import { kvEval, kvLPush, kvLRange, kvSAdd, kvSMembers, kvDel, kvLSet } from '@/lib/utils/kv';
 import { buildLogMonthKey, buildLogMonthsIndexKey, buildLogKey } from '@/data-store/keys';
 import type { Sale } from '@/types/entities';
 import { EntityType, LogEventType, SaleStatus } from '@/types/enums';
@@ -545,13 +545,14 @@ export async function appendPlayerPointsLog(
   points: { xp: number; rp: number; fp: number; hp: number },
   sourceId: string,
   sourceType: string,
-  customTimestamp?: string | Date
+  customTimestamp?: string | Date,
+  idempotencyKey?: string,
 ): Promise<void> {
   const monthKey = customTimestamp ? getMonthKeyFromTimestamp(customTimestamp) : getCurrentMonthKey();
   const listKey = buildLogMonthKey(EntityType.PLAYER, monthKey);
 
   const logEntry = {
-    id: uuid(),
+    id: idempotencyKey ? `points-${idempotencyKey}` : uuid(),
     event: LogEventType.WIN_POINTS,
     entityId: playerId,
     points: points,
@@ -561,8 +562,19 @@ export async function appendPlayerPointsLog(
     timestamp: customTimestamp ? (typeof customTimestamp === 'string' ? customTimestamp : customTimestamp.toISOString()) : new Date().toISOString()
   };
 
-  await kvLPush(listKey, JSON.stringify(logEntry));
-  await kvSAdd(buildLogMonthsIndexKey(EntityType.PLAYER), monthKey);
+  if (!idempotencyKey) {
+    await kvLPush(listKey, JSON.stringify(logEntry));
+    await kvSAdd(buildLogMonthsIndexKey(EntityType.PLAYER), monthKey);
+    return;
+  }
+
+  const dedupeKey = `thegame:effect:player-points-log:${idempotencyKey}`;
+  await kvEval<number>(`
+    if redis.call('SET', KEYS[1], '1', 'NX') == false then return 0 end
+    redis.call('LPUSH', KEYS[2], ARGV[1])
+    redis.call('SADD', KEYS[3], ARGV[2])
+    return 1
+  `, [dedupeKey, listKey, buildLogMonthsIndexKey(EntityType.PLAYER)], [JSON.stringify(logEntry), monthKey]);
 }
 
 export async function appendPlayerPointsChangedLog(

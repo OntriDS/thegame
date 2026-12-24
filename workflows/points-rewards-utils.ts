@@ -6,6 +6,100 @@ import { createLink, getLinksFor } from '@/links/link-registry';
 import { LinkType, EntityType, FOUNDER_PLAYER_ID } from '@/types/enums';
 import { appendPlayerPointsLog } from './entities-logging';
 import { getUTCNow } from '@/lib/utils/utc-utils';
+import { kvEval } from '@/lib/utils/kv';
+import { buildDataKey } from '@/data-store/keys';
+
+export interface PlayerPointsEffectClaim {
+  idempotencyKey: string;
+  leaseToken: string;
+}
+
+type PlayerPointsMutation = 'stage' | 'reward';
+
+/**
+ * Apply one source-keyed Player point mutation and complete its effect claim
+ * in the same Redis script. A retry can therefore never repeat a balance
+ * change after the claim has recorded the successful operation.
+ */
+async function applyPlayerPointsMutation(
+  playerId: string,
+  points: PointAmountV1,
+  mutation: PlayerPointsMutation,
+  effectClaim: PlayerPointsEffectClaim,
+): Promise<void> {
+  const playerKey = buildDataKey(EntityType.PLAYER, playerId);
+  const claimKey = `thegame:effect:${effectClaim.idempotencyKey}`;
+  const now = getUTCNow().toISOString();
+  const result = await kvEval<number>(`
+    local claimRaw = redis.call('GET', KEYS[2])
+    if not claimRaw then return -1 end
+    local claim = cjson.decode(claimRaw)
+    if claim.status == 'completed' and claim.resultRef and claim.resultRef.type == 'player' and claim.resultRef.id == ARGV[1] then
+      return 2
+    end
+    if claim.status ~= 'claimed' or claim.leaseToken ~= ARGV[2] then return -1 end
+
+    local playerRaw = redis.call('GET', KEYS[1])
+    if not playerRaw then return -2 end
+    local player = cjson.decode(playerRaw)
+    local rewards = player.rewards
+    if not rewards or not rewards.points then return -3 end
+    local balance = rewards.points
+    local delta = cjson.decode(ARGV[4])
+    local keys = {'hp', 'fp', 'rp', 'xp'}
+    for _, key in ipairs(keys) do
+      balance.pending[key] = tonumber(balance.pending[key] or 0)
+      balance.vested[key] = tonumber(balance.vested[key] or 0)
+      balance.current[key] = tonumber(balance.current[key] or 0)
+      balance.historic[key] = tonumber(balance.historic[key] or 0)
+      delta[key] = tonumber(delta[key] or 0)
+      if delta[key] < 0 then return -4 end
+    end
+
+    if ARGV[3] == 'stage' then
+      for _, key in ipairs(keys) do
+        balance.pending[key] = balance.pending[key] + delta[key]
+        balance.historic[key] = balance.historic[key] + delta[key]
+      end
+    else
+      for _, key in ipairs(keys) do
+        if balance.pending[key] < delta[key] then return -5 end
+      end
+      for _, key in ipairs(keys) do
+        balance.pending[key] = balance.pending[key] - delta[key]
+        balance.vested[key] = balance.vested[key] + delta[key]
+        balance.current[key] = balance.current[key] + delta[key]
+      end
+    end
+
+    player.updatedAt = ARGV[5]
+    player.points = nil
+    player.pendingPoints = nil
+    player.totalPoints = nil
+    redis.call('SET', KEYS[1], cjson.encode(player))
+
+    claim.status = 'completed'
+    claim.resultRef = {type = 'player', id = ARGV[1]}
+    claim.errorCode = nil
+    claim.updatedAt = ARGV[5]
+    redis.call('SET', KEYS[2], cjson.encode(claim))
+    return 1
+  `, [playerKey, claimKey], [playerId, effectClaim.leaseToken, mutation, JSON.stringify(points), now]);
+
+  if (result === -5) throw new Error('rewardPointsToPlayer: insufficient pending points for this source reward.');
+  if (result === -2) throw new Error(`Player ${playerId} not found while applying task points.`);
+  if (result === -3) throw new Error(`Player ${playerId} has no canonical rewards projection.`);
+  if (result < 0) throw new Error('Player points effect claim was not owned by this workflow.');
+}
+
+export async function ensureTaskPointsLink(playerId: string, sourceId: string): Promise<void> {
+  await createLink(makeLink(
+    LinkType.TASK_PLAYER,
+    { type: EntityType.TASK, id: sourceId },
+    { type: EntityType.PLAYER, id: playerId },
+    'points-earned',
+  ));
+}
 
 const zeroPoints = (): PointAmountV1 => ({ hp: 0, fp: 0, rp: 0, xp: 0 });
 
@@ -225,7 +319,8 @@ export async function stagePointsForPlayer(
   points: Rewards['points'] | undefined | null,
   sourceId: string,
   sourceType: string,
-  customTimestamp?: string | Date
+  customTimestamp?: string | Date,
+  effectClaim?: PlayerPointsEffectClaim,
 ): Promise<boolean> {
   try {
     const normalizedSourceType = String(sourceType).toLowerCase();
@@ -254,7 +349,11 @@ export async function stagePointsForPlayer(
       },
     });
 
-    await upsertPlayer(updatedPlayer);
+    if (effectClaim) {
+      await applyPlayerPointsMutation(resolvedPlayerId, delta, 'stage', effectClaim);
+    } else {
+      await upsertPlayer(updatedPlayer);
+    }
 
     // Record the resolved recipient as soon as Task points enter pending state.
     // The link is idempotent and remains the source evidence when the points
@@ -378,7 +477,8 @@ export async function rewardPointsToPlayer(
   points: Rewards['points'] | undefined | null,
   sourceEntityId: string,
   sourceEntityType: string,
-  customTimestamp?: string | Date
+  customTimestamp?: string | Date,
+  effectClaim?: PlayerPointsEffectClaim,
 ): Promise<void> {
   try {
     const normalizedSourceType = String(sourceEntityType).toLowerCase();
@@ -388,10 +488,16 @@ export async function rewardPointsToPlayer(
     }
 
     const resolvedPlayerId = await resolveToPlayerIdMaybeCharacter(characterId);
-    if (!resolvedPlayerId) return;
+    if (!resolvedPlayerId) {
+      if (effectClaim) throw new Error('rewardPointsToPlayer: Player recipient could not be resolved.');
+      return;
+    }
 
     const player = await getPlayerById(resolvedPlayerId);
-    if (!player) return;
+    if (!player) {
+      if (effectClaim) throw new Error(`rewardPointsToPlayer: Player ${resolvedPlayerId} was not found.`);
+      return;
+    }
 
     const hasPoints = (points.xp || 0) !== 0 || (points.rp || 0) !== 0 ||
       (points.fp || 0) !== 0 || (points.hp || 0) !== 0;
@@ -401,7 +507,9 @@ export async function rewardPointsToPlayer(
     const delta = asPointAmount(points);
     const current = getPlayerRewards(player);
     assertNonNegativeDelta(delta, 'rewardPointsToPlayer');
-    assertCanConsumePoints(current.points.pending, delta, 'pending', 'rewardPointsToPlayer');
+    if (!effectClaim) {
+      assertCanConsumePoints(current.points.pending, delta, 'pending', 'rewardPointsToPlayer');
+    }
     const updatedPlayer = playerWithRewards(player, {
       ...current,
       points: {
@@ -412,7 +520,11 @@ export async function rewardPointsToPlayer(
       },
     });
 
-    await upsertPlayer(updatedPlayer);
+    if (effectClaim) {
+      await applyPlayerPointsMutation(resolvedPlayerId, delta, 'reward', effectClaim);
+    } else {
+      await upsertPlayer(updatedPlayer);
+    }
 
     // Create Link and Log (Permanent Record)
     // We duplicate the awardPointsToPlayer logic here for full record keeping
@@ -434,7 +546,16 @@ export async function rewardPointsToPlayer(
     );
 
     await createLink(link);
-    await appendPlayerPointsLog(resolvedPlayerId, points, sourceEntityId, normalizedSourceType, customTimestamp);
+    await appendPlayerPointsLog(
+      resolvedPlayerId,
+      points,
+      sourceEntityId,
+      normalizedSourceType,
+      customTimestamp,
+      effectClaim
+        ? `${normalizedSourceType}:${sourceEntityId}:points-rewarded:${effectClaim.leaseToken}`
+        : undefined,
+    );
 
 
   } catch (error) {

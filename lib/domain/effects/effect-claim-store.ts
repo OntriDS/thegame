@@ -178,6 +178,12 @@ export async function resolveEffectClaim(params: {
       return 0
     end
 
+    -- A completed effect with a durable result reference cannot be downgraded
+    -- by a later failure in best-effort projections such as Links or logs.
+    if parsed.status == 'completed' and parsed.resultRef ~= nil and parsed.resultRef ~= cjson.null and status ~= 'completed' then
+      return 0
+    end
+
     parsed.status = status
     parsed.updatedAt = now
     if resultRef ~= '' and resultRef ~= cjson.null then
@@ -209,6 +215,11 @@ export async function resolveEffectClaim(params: {
 export async function getEffectClaim(idempotencyKey: string): Promise<EffectClaimV1 | null> {
   const key = `${EFFECT_PREFIX}${idempotencyKey}`;
   return await kvGet<EffectClaimV1>(key);
+}
+
+/** Read the pre-effect-registry claim namespace during bounded migration recovery. */
+export async function getLegacyEffectClaim(idempotencyKey: string): Promise<EffectClaimV1 | null> {
+  return await kvGet<EffectClaimV1>(`effect:${idempotencyKey}`);
 }
 
 /**
