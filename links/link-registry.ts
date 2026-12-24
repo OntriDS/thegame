@@ -58,6 +58,32 @@ async function canonicalizePlayerFinancialLink(link: Link): Promise<Link> {
   };
 }
 
+function canonicalizePlayerCharacterLink(link: Link): Link {
+  if (link.linkType !== LinkType.PLAYER_CHARACTER) return link;
+
+  if (
+    link.source?.type !== EntityType.PLAYER ||
+    link.target?.type !== EntityType.CHARACTER
+  ) {
+    throw new Error('Legacy PLAYER_CHARACTER input must be Player → Character.');
+  }
+  if (link.relationship && link.relationship !== 'primary') {
+    throw new Error('Legacy PLAYER_CHARACTER input only supports relationship primary.');
+  }
+
+  return {
+    ...link,
+    linkType: LinkType.CHARACTER_PLAYER,
+    source: link.target,
+    target: link.source,
+    relationship: 'primary',
+  };
+}
+
+async function canonicalizeLink(link: Link): Promise<Link> {
+  return canonicalizePlayerFinancialLink(canonicalizePlayerCharacterLink(link));
+}
+
 function chunkKeys(keys: string[], size: number): string[][] {
   const out: string[][] = [];
   for (let i = 0; i < keys.length; i += size) {
@@ -122,7 +148,11 @@ async function findPersistedIdentityMatches(link: Link): Promise<Link[]> {
 }
 
 export async function createLink(link: Link, options?: { skipValidation?: boolean }): Promise<boolean> {
-  link = await canonicalizePlayerFinancialLink(link);
+  link = await canonicalizeLink(link);
+
+  if (!Object.values(LinkType).includes(link.linkType)) {
+    throw new Error(`Unknown link type: ${String(link.linkType)}`);
+  }
 
   if (
     link.linkType === LinkType.FINREC_PLAYER &&
@@ -175,7 +205,7 @@ export async function ensureLink(link: Link): Promise<{
   duplicateLinkIds: string[];
   indexRepair?: { membershipsAdded: number; membershipsRemoved: number };
 }> {
-  const canonical = await canonicalizePlayerFinancialLink(link);
+  const canonical = await canonicalizeLink(link);
   const matches = await findPersistedIdentityMatches(canonical);
   if (matches.length > 0) {
     const [existing, ...duplicates] = matches;
