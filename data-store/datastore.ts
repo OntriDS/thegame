@@ -2018,7 +2018,7 @@ export async function upsertBusiness(entity: Business): Promise<Business> {
 
   const canonicalEntity: Business = {
     ...entity,
-    version: previous ? ((previous.version ?? 0) + 1) : (entity.version ?? 0),
+    version: previous ? (previous.version ?? 0) : (entity.version ?? 0),
   };
   const saved = await repoUpsertBusiness(canonicalEntity);
 
