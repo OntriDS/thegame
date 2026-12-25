@@ -222,8 +222,8 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   normalizedTask = normalizeTaskOutputTaxonomy(normalizedTask);
   const taskCounterparty = normalizeTaskCounterpartyCommand((normalizedTask as any).__counterparty) || null;
   // The envelope is owned by the persistence boundary. Modal payloads may omit
-  // version, but a persisted Task may not: new rows start at 0 and every update
-  // advances from the stored version.
+  // version, but a persisted Task may not. New rows start at 0; ordinary edits
+  // preserve the stored version. Schema changes are tracked by schemaVersion.
   const persistedContext = (normalizedTask as any).context
     ? { ...(normalizedTask as any).context }
     : undefined;
@@ -239,7 +239,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
     ...normalizedTask,
     ...(persistedContext && Object.keys(persistedContext).length > 0 ? { context: persistedContext } : {}),
     schemaVersion: normalizedTask.schemaVersion ?? EntitySchemaVersion.V1,
-    version: previous ? ((previous.version ?? 0) + 1) : (normalizedTask.version ?? 0),
+    version: previous ? (previous.version ?? 0) : (normalizedTask.version ?? 0),
   } as Task;
   const lifecycle = taskLifecycleForPersistence(normalizedTask);
   if (lifecycle) (persistedTask as any).lifecycle = lifecycle;
@@ -996,7 +996,7 @@ export async function upsertItem(item: Item, options?: { skipWorkflowEffects?: b
   const persistedItem = {
     ...itemNorm,
     schemaVersion: itemNorm.schemaVersion ?? EntitySchemaVersion.V1,
-    version: previous ? ((previous.version ?? 0) + 1) : (itemNorm.version ?? 0),
+    version: previous ? (previous.version ?? 0) : (itemNorm.version ?? 0),
   } as Item;
 
   // Identity Shield: Time-Window Deduplication (2 minutes)
@@ -1815,7 +1815,7 @@ export async function upsertCharacter(character: Character, options?: { skipWork
       ? { qualifications: legacyAchievements }
       : {}),
     schemaVersion: character.schemaVersion ?? EntitySchemaVersion.V1,
-    version: previous ? ((previous.version ?? 0) + 1) : (character.version ?? 0),
+    version: previous ? (previous.version ?? 0) : (character.version ?? 0),
   } as Character;
 
   // Identity Shield: Time-Window Deduplication (2 minutes)

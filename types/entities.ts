@@ -175,7 +175,7 @@ export interface EntityEnvelope {
   description?: string;
   createdAt: UtcIsoString;
   updatedAt: UtcIsoString;
-  version: number; // Mandatory for optimistic concurrency
+  version: number; // Record version; ordinary field edits preserve it. Schema changes use schemaVersion.
 }
 
 
