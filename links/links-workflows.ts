@@ -71,11 +71,14 @@ export async function syncTaskCharacterCounterpartyLinks(task: Task): Promise<vo
   const existingLinks = await getLinksFor({ type: EntityType.TASK, id: task.id });
   const taskCharacterLinks = existingLinks.filter((l) => l.linkType === LinkType.TASK_CHARACTER);
   const reconcileOwners = Object.prototype.hasOwnProperty.call(task, 'ownerIds');
+  const desiredOwnerIds = new Set(reconcileOwners ? (task.ownerIds || []) : []);
 
   const promises: Promise<any>[] = [];
   for (const link of taskCharacterLinks) {
     const isOwnerLink = String(link.relationship || '').toLowerCase() === 'owner';
-    if (reconcileOwners || !isOwnerLink) {
+    // Keep matching owner links in place. createLink below is identity-aware,
+    // so it will leave these IDs untouched; only stale owners need removal.
+    if (isOwnerLink ? reconcileOwners && !desiredOwnerIds.has(link.target.id) : true) {
       promises.push(removeLink(link.id));
     }
   }
