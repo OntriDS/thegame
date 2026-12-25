@@ -3,9 +3,10 @@
 import { NextResponse, NextRequest } from 'next/server';
 import { v4 as uuid } from 'uuid';
 import type { Business } from '@/types/entities';
-import { requireAdminAuth } from '@/lib/api-auth';
-import { getAllBusinesses, upsertBusiness } from '@/data-store/datastore';
+import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
+import { getAllBusinesses, getBusinessById, upsertBusiness } from '@/data-store/datastore';
 import { onBusinessUpsert } from '@/workflows/entities-workflows/business.workflow';
+import { entityNameValidationError } from '@/lib/utils/entity-name';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,11 +24,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await requireAdminAuth(req))) {
+  if (!(await requireAdminOrM2MAuth(req))) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   try {
     const body = (await req.json()) as Business;
+    const existingBusiness = body.id ? await getBusinessById(body.id) : null;
+    const nameError = entityNameValidationError(body.name, existingBusiness?.name, !existingBusiness);
+    if (nameError) return NextResponse.json({ error: nameError }, { status: 400 });
     const { links: _dropEmbeddedLinks, ...bodyRest } = body;
     const entity: Business = {
       ...bodyRest,
