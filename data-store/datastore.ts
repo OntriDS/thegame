@@ -1286,10 +1286,7 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
   // Canonical writers must already provide the entity schema. There is no
   // compatibility normalizer on this write path; legacy migration/import
   // code must convert its input before calling upsertFinancial.
-  const financialNorm = {
-    ...entityData,
-    version: entityData.version ?? 0,
-  } as FinancialRecord;
+  const financialNorm = { ...entityData } as FinancialRecord;
   const itemPlan = financialNorm.context?.productionPlan;
   const hasItemIntent = Boolean(itemPlan && Object.keys(itemPlan).length > 0);
   if (hasItemIntent) {
@@ -1324,6 +1321,10 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
     }
   }
   const previous = await repoGetFinancialById(financialNorm.id);
+  const persistedFinancial = {
+    ...financialNorm,
+    version: entityData.version ?? previous?.version ?? 0,
+  } as FinancialRecord;
   const relationsProvided = Boolean(rawFinancial.__financialRelations);
   const commandRelations: FinancialRecordRelationInput = {
     siteId: suppliedRelations.siteId ?? null,
@@ -1367,7 +1368,7 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
 
   const previousRelations = previous ? await financialRelationsFromLinks(previous.id) : {};
   const relations = relationsProvided ? commandRelations : previousRelations;
-  const saved = await repoUpsertFinancial(financialNorm);
+  const saved = await repoUpsertFinancial(persistedFinancial);
   // Relationship values are runtime command metadata only. They are passed
   // to link/effect workflows after the clean entity has been persisted.
   const runtimeFinancial = {
