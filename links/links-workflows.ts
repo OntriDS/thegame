@@ -67,18 +67,36 @@ export async function processLinkEntity(entity: any, entityType: EntityType, pre
  */
 export async function syncTaskCharacterCounterpartyLinks(task: Task): Promise<void> {
   const desiredId = getTaskCounterpartyId(task);
+  const desiredCounterpartyRelationship = desiredId
+    ? typeof (task as any).__counterparty?.role === 'string' && (task as any).__counterparty.role.toLowerCase() === 'beneficiary'
+      ? 'beneficiary'
+      : 'customer'
+    : null;
 
   const existingLinks = await getLinksFor({ type: EntityType.TASK, id: task.id });
   const taskCharacterLinks = existingLinks.filter((l) => l.linkType === LinkType.TASK_CHARACTER);
   const reconcileOwners = Object.prototype.hasOwnProperty.call(task, 'ownerIds');
   const desiredOwnerIds = new Set(reconcileOwners ? (task.ownerIds || []) : []);
+  const hasMatchingCounterpartyLink = Boolean(desiredId && taskCharacterLinks.some((link) =>
+    link.source?.type === EntityType.TASK &&
+    link.source.id === task.id &&
+    link.target?.type === EntityType.CHARACTER &&
+    link.target.id === desiredId &&
+    link.relationship === desiredCounterpartyRelationship
+  ));
 
   const promises: Promise<any>[] = [];
   for (const link of taskCharacterLinks) {
     const isOwnerLink = String(link.relationship || '').toLowerCase() === 'owner';
-    // Keep matching owner links in place. createLink below is identity-aware,
-    // so it will leave these IDs untouched; only stale owners need removal.
-    if (isOwnerLink ? reconcileOwners && !desiredOwnerIds.has(link.target.id) : true) {
+    const isMatchingCounterparty = hasMatchingCounterpartyLink &&
+      link.source?.type === EntityType.TASK &&
+      link.source.id === task.id &&
+      link.target?.type === EntityType.CHARACTER &&
+      link.target.id === desiredId &&
+      link.relationship === desiredCounterpartyRelationship;
+    // Preserve unchanged owner and customer/beneficiary Links. Remove only
+    // relationships that are explicitly stale or no longer desired.
+    if (isOwnerLink ? reconcileOwners && !desiredOwnerIds.has(link.target.id) : !isMatchingCounterparty) {
       promises.push(removeLink(link.id));
     }
   }
@@ -87,12 +105,10 @@ export async function syncTaskCharacterCounterpartyLinks(task: Task): Promise<vo
     id: string;
     relationship: 'owner' | 'customer' | 'beneficiary' | 'creator';
   }> = [];
-  if (desiredId) {
+  if (desiredId && desiredCounterpartyRelationship) {
     desiredRelationships.push({
       id: desiredId,
-      relationship: typeof (task as any).__counterparty?.role === 'string' && (task as any).__counterparty.role.toLowerCase() === 'beneficiary'
-        ? 'beneficiary'
-        : 'customer',
+      relationship: desiredCounterpartyRelationship,
     });
   }
   if (reconcileOwners) {
@@ -104,6 +120,7 @@ export async function syncTaskCharacterCounterpartyLinks(task: Task): Promise<vo
   }
 
   for (const desired of desiredRelationships) {
+    if (desired.relationship !== 'owner' && hasMatchingCounterpartyLink) continue;
     const l = makeLink(
       LinkType.TASK_CHARACTER,
       { type: EntityType.TASK, id: task.id },
@@ -656,17 +673,34 @@ export async function processCharacterEffects(character: Character): Promise<voi
       (link.linkType === LinkType.CHARACTER_PLAYER) ||
       (link.linkType === LinkType.PLAYER_CHARACTER && link.target.type === EntityType.CHARACTER)
     );
-  for (const link of existingPlayerLinks) promises.push(removeLink(link.id));
+  const desiredPlayerId = typeof character.playerId === 'string' && character.playerId.trim()
+    ? character.playerId.trim()
+    : null;
+  const hasMatchingPlayerLink = Boolean(desiredPlayerId && existingPlayerLinks.some((link) =>
+    (link.linkType === LinkType.CHARACTER_PLAYER &&
+      link.source?.type === EntityType.CHARACTER && link.source.id === character.id &&
+      link.target?.type === EntityType.PLAYER && link.target.id === desiredPlayerId) ||
+    (link.linkType === LinkType.PLAYER_CHARACTER &&
+      link.source?.type === EntityType.PLAYER && link.source.id === desiredPlayerId &&
+      link.target?.type === EntityType.CHARACTER && link.target.id === character.id)
+  ));
+  for (const link of existingPlayerLinks) {
+    const matchesDesired = hasMatchingPlayerLink && (
+      (link.linkType === LinkType.CHARACTER_PLAYER && link.source?.id === character.id && link.target?.id === desiredPlayerId) ||
+      (link.linkType === LinkType.PLAYER_CHARACTER && link.source?.id === desiredPlayerId && link.target?.id === character.id)
+    );
+    if (!matchesDesired) promises.push(removeLink(link.id));
+  }
 
-  if (character.playerId) {
-    promises.push(getPlayerById(character.playerId).then(player => {
+  if (desiredPlayerId && !hasMatchingPlayerLink) {
+    promises.push(getPlayerById(desiredPlayerId).then(player => {
       if (!player) {
-        throw new Error(`Cannot link Character ${character.id} to missing Player ${character.playerId}.`);
+        throw new Error(`Cannot link Character ${character.id} to missing Player ${desiredPlayerId}.`);
       }
       const link = makeLink(
         LinkType.CHARACTER_PLAYER,
         { type: EntityType.CHARACTER, id: character.id },
-        { type: EntityType.PLAYER, id: character.playerId },
+        { type: EntityType.PLAYER, id: desiredPlayerId },
         'primary'
       );
       return createLink(link);
@@ -703,10 +737,20 @@ export async function processPlayerEffects(player: Player): Promise<void> {
       throw new Error(`Cannot link Player ${player.id} to missing Character ${characterId}.`);
     }
     const existingLinks = await getLinksFor({ type: EntityType.CHARACTER, id: characterId });
+    const hasMatchingLink = existingLinks.some((link) =>
+      (link.linkType === LinkType.CHARACTER_PLAYER &&
+        link.source?.type === EntityType.CHARACTER && link.source.id === characterId &&
+        link.target?.type === EntityType.PLAYER && link.target.id === player.id) ||
+      (link.linkType === LinkType.PLAYER_CHARACTER &&
+        link.source?.type === EntityType.PLAYER && link.source.id === player.id &&
+        link.target?.type === EntityType.CHARACTER && link.target.id === characterId)
+    );
+    if (hasMatchingLink) return;
+
     for (const link of existingLinks) {
       if (
-        (link.linkType === LinkType.CHARACTER_PLAYER && link.target.id === player.id) ||
-        (link.linkType === LinkType.PLAYER_CHARACTER && link.source.id === player.id)
+        (link.linkType === LinkType.CHARACTER_PLAYER && link.source?.id === characterId && link.target?.id === player.id) ||
+        (link.linkType === LinkType.PLAYER_CHARACTER && link.source?.id === player.id && link.target?.id === characterId)
       ) promises.push(removeLink(link.id));
     }
     const link = makeLink(

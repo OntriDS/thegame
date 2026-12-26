@@ -6,6 +6,7 @@ import type { Task, Item, FinancialRecord, FinancialRecordCommandInputV1, Financ
 import { getSaleFinancialConsistencyIssues, roundSaleTotals } from '@/lib/utils/financial-utils';
 import { normalizeTaskCounterpartyCommand } from '@/lib/utils/task-counterparty-command';
 import { ensureItemSaleLineIds, normalizeSale } from '@/lib/utils/sale-lines-normalize';
+import { getItemCharacterId } from '@/lib/item-character-id';
 import { CharacterRole, EntityType, ItemType, TaskPriority, TaskStatus, FinancialStatus, TaskType, SaleStatus, SaleType, ItemStatus, LinkType } from '@/types/enums';
 import type { TaskSnapshot, ItemSnapshot, SaleSnapshot, FinancialSnapshot } from '@/types/archive';
 import {
@@ -1020,7 +1021,16 @@ export async function upsertItem(item: Item, options?: { skipWorkflowEffects?: b
     }
   }
 
-  if (!options?.skipLinkEffects) {
+  const previousSiteIds = new Set((previous?.stock || []).map(point => String(point.siteId || '').trim()).filter(Boolean));
+  const savedSiteIds = new Set((saved.stock || []).map(point => String(point.siteId || '').trim()).filter(Boolean));
+  const itemLinkProjectionChanged = !previous
+    || previousSiteIds.size !== savedSiteIds.size
+    || [...previousSiteIds].some(siteId => !savedSiteIds.has(siteId))
+    || getItemCharacterId(previous) !== getItemCharacterId(saved);
+
+  // Item edits that leave relationship-driving data unchanged must not churn
+  // canonical Link IDs and timestamps (for example, a name-only edit).
+  if (!options?.skipLinkEffects && itemLinkProjectionChanged) {
     try {
       await processLinkEntity(saved, EntityType.ITEM);
     } catch (error) {
