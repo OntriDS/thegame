@@ -199,13 +199,35 @@ export async function createLink(link: Link, options?: { skipValidation?: boolea
  * newly ensured Links use a deterministic UUID so concurrent retries write the
  * same row instead of creating distinct Link IDs.
  */
-export async function ensureLink(link: Link): Promise<{
+export async function ensureLink(link: Link, preferredLinkId?: string): Promise<{
   created: boolean;
   linkId: string;
   duplicateLinkIds: string[];
   indexRepair?: { membershipsAdded: number; membershipsRemoved: number };
 }> {
   const canonical = await canonicalizeLink(link);
+
+  if (preferredLinkId) {
+    const requestedId = preferredLinkId.trim();
+    if (!requestedId) throw new Error('Preferred Link ID cannot be blank.');
+    const existingById = await kvGet<Link>(buildLinkKey(requestedId));
+    if (existingById) {
+      if (!sameLinkIdentity(existingById, canonical)) {
+        throw new Error(`Link ID ${requestedId} is already used by a different relationship.`);
+      }
+      const indexes = await repairLinkIndexes(requestedId);
+      if (!indexes.repaired) {
+        throw new Error(`Existing Link ${requestedId} failed repair validation: ${indexes.reason || 'unknown validation failure'}`);
+      }
+      return {
+        created: false,
+        linkId: requestedId,
+        duplicateLinkIds: [],
+        indexRepair: { membershipsAdded: indexes.membershipsAdded, membershipsRemoved: indexes.membershipsRemoved },
+      };
+    }
+  }
+
   const matches = await findPersistedIdentityMatches(canonical);
   if (matches.length > 0) {
     const [existing, ...duplicates] = matches;
@@ -223,7 +245,7 @@ export async function ensureLink(link: Link): Promise<{
 
   const ensured = {
     ...canonical,
-    id: deterministicEnsureLinkId(canonical),
+    id: preferredLinkId?.trim() || deterministicEnsureLinkId(canonical),
   };
   const created = await createLink(ensured);
   if (created) {

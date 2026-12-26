@@ -1325,17 +1325,6 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
     ...financialNorm,
     version: entityData.version ?? previous?.version ?? 0,
   } as FinancialRecord;
-  const relationsProvided = Boolean(rawFinancial.__financialRelations);
-  const commandRelations: FinancialRecordRelationInput = {
-    siteId: suppliedRelations.siteId ?? null,
-    targetSiteId: suppliedRelations.targetSiteId ?? null,
-    characterId: suppliedRelations.characterId ?? null,
-    playerCharacterId: suppliedRelations.playerCharacterId ?? null,
-    sourceTaskId: suppliedRelations.sourceTaskId ?? null,
-    sourceSaleId: suppliedRelations.sourceSaleId ?? null,
-    characterRelationship: suppliedRelations.characterRelationship ?? null,
-  };
-
   // Identity Shield: Time-Window Deduplication (2 minutes)
   // Only apply to NEW financials (no previous record found) to allow legitimate updates
   if (!previous) {
@@ -1367,6 +1356,13 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
   }
 
   const previousRelations = previous ? await financialRelationsFromLinks(previous.id) : {};
+  const relationsProvided = Boolean(rawFinancial.__financialRelations);
+  const commandRelations = {
+    ...previousRelations,
+    ...Object.fromEntries(
+      Object.entries(suppliedRelations).filter(([, value]) => value !== undefined)
+    ),
+  } as FinancialRecordRelationInput;
   const relations = relationsProvided ? commandRelations : previousRelations;
   const saved = await repoUpsertFinancial(persistedFinancial);
   // Relationship values are runtime command metadata only. They are passed

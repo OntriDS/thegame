@@ -25,14 +25,16 @@ export async function POST(req: NextRequest) {
       const source = record(linkInput?.source);
       const target = record(linkInput?.target);
       const linkType = linkInput?.linkType;
+      const requestedLinkId = linkInput?.id;
       if (
         !source || !target ||
         typeof source.type !== 'string' || typeof source.id !== 'string' ||
         typeof target.type !== 'string' || typeof target.id !== 'string' ||
         typeof linkType !== 'string' ||
+        (requestedLinkId !== undefined && (typeof requestedLinkId !== 'string' || !requestedLinkId.trim())) ||
         (linkInput?.relationship !== undefined && typeof linkInput.relationship !== 'string')
       ) {
-        return NextResponse.json({ error: 'link must provide source and target {type,id}, linkType, and an optional string relationship.' }, { status: 400 });
+        return NextResponse.json({ error: 'link must provide source and target {type,id}, linkType, and an optional id and string relationship.' }, { status: 400 });
       }
       if (!Object.values(EntityType).includes(source.type as EntityType) || !Object.values(EntityType).includes(target.type as EntityType)) {
         return NextResponse.json({ error: 'source.type and target.type must be canonical TheGame entity types.' }, { status: 400 });
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
       }
 
       const link = {
-        id: randomUUID(),
+        id: typeof requestedLinkId === 'string' ? requestedLinkId.trim() : randomUUID(),
         linkType: linkType as LinkType,
         source: { type: source.type as EntityType, id: source.id },
         target: { type: target.type as EntityType, id: target.id },
@@ -51,7 +53,7 @@ export async function POST(req: NextRequest) {
           : {}),
         createdAt: new Date().toISOString(),
       };
-      const result = await ensureLink(link);
+      const result = await ensureLink(link, typeof requestedLinkId === 'string' ? requestedLinkId.trim() : undefined);
       return NextResponse.json({ success: true, ...result });
     }
 
