@@ -5,7 +5,7 @@
 import { EntityType, LinkType, LogEventType, TaskStatus, SaleType } from '@/types/enums';
 import type { Task, Item, Sale, FinancialRecordRuntime, Character, Player, Site, Link } from '@/types/entities';
 
-import { createLink, removeLink, getLinksFor } from './link-registry';
+import { createLink, ensureLink, removeLink, getLinksFor } from './link-registry';
 import { getItemsBySourceTaskId, getItemsBySourceRecordId, getItemById } from '@/data-store/repositories/item.repo';
 import { getFinancialById } from '@/data-store/repositories/financial.repo';
 import { getCharacterById, getBusinessById } from '@/data-store/repositories/character.repo';
@@ -648,13 +648,12 @@ export async function processFinancialEffects(fin: FinancialRecordRuntime, previ
   if (sourceTaskId) {
     promises.push(getTaskById(sourceTaskId).then(sourceTask => {
       if (sourceTask) {
-        const l = makeLink(
+        return ensureLink(makeLink(
           LinkType.TASK_FINREC,
           { type: EntityType.TASK, id: sourceTask.id },
           { type: EntityType.FINANCIAL, id: fin.id },
           'task-record'
-        );
-        return createLink(l);
+        ));
       }
     }));
   }
