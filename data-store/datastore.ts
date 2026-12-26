@@ -1957,6 +1957,10 @@ export async function upsertPlayer(player: Player, options?: { skipWorkflowEffec
   const rawAchievements = player.rewards?.achievements ?? legacyAchievements;
   const canonicalWithRewards = {
     ...canonicalPlayer,
+    // Ordinary Player edits must not erase the stored record version. If a
+    // damaged legacy row is missing it, preserve a verified incoming value;
+    // otherwise normalize the required field to the existing create default.
+    version: previous?.version ?? canonicalPlayer.version ?? 0,
     rewards: {
       ...(player.rewards ?? {}),
       points: player.rewards?.points ?? { pending, vested, current, exchanged, historic },
