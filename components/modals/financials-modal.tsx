@@ -552,7 +552,6 @@ export default function FinancialsModal({ record, year, month, open, onOpenChang
 
     const recordData: FinancialRecord = {
       id: recordId,
-      schemaVersion: 1,
       version: record?.version ?? 0,
       name: formData.name || buildFinancialPeriodName(formData.station, formData.year, formData.month),
       ...(formData.description?.trim() ? { description: formData.description.trim() } : {}),

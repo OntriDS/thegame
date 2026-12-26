@@ -66,7 +66,6 @@ describe('entity-test: manually sold Item', () => {
     expect(inventoryAfterSale.stock).toEqual([{ siteId: 'hq', quantity: 1 }]);
     expect(inventoryAfterSale).not.toHaveProperty('quantitySold');
     expect(soldClone).toMatchObject({
-      schemaVersion: base.schemaVersion,
       version: base.version,
       name: base.name,
       type: base.type,

@@ -20,11 +20,11 @@ describe('entity-test: clean minimal Contract', () => {
 
   it('persists required agreement fields without optional clauses or notes', async () => {
     const now = getUTCNow();
-    await upsertContract({ id: contractId, schemaVersion: 1, version: 0, name: 'testing-contract-clean', status: ContractStatus.DRAFT, clauses: [], createdAt: now, updatedAt: now });
+    await upsertContract({ id: contractId, version: 0, name: 'testing-contract-clean', status: ContractStatus.DRAFT, clauses: [], createdAt: now, updatedAt: now });
     const saved = await getContractById(contractId);
     if (!saved) throw new Error('Contract was not persisted.');
     const output = JSON.parse(JSON.stringify(saved));
     writeFileSync(resolve(__dirname, 'contract-entity-test-clean.output.json'), `${JSON.stringify(output, null, 2)}\n`, 'utf8');
-    expect(output).toEqual({ id: contractId, schemaVersion: 1, version: 0, name: 'testing-contract-clean', status: ContractStatus.DRAFT, clauses: [], createdAt: expect.any(String), updatedAt: expect.any(String) });
+    expect(output).toEqual({ id: contractId, version: 0, name: 'testing-contract-clean', status: ContractStatus.DRAFT, clauses: [], createdAt: expect.any(String), updatedAt: expect.any(String) });
   });
 });

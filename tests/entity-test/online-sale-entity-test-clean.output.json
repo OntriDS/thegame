@@ -1,6 +1,5 @@
 {
   "id": "entity-test-sale-online-clean",
-  "schemaVersion": 1,
   "version": 0,
   "name": "testing-online-sale",
   "type": "online",

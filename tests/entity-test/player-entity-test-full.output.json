@@ -1,7 +1,6 @@
 {
   "initial": {
     "id": "entity-test-player-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-player-full",
     "level": 7,

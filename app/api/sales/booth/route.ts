@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSaleById, upsertSale } from '@/data-store/datastore';
 import { requireAdminOrM2MAuth } from '@/lib/api-auth';
 import { acquireEffectClaim, resolveEffectClaim } from '@/lib/domain/effects/effect-claim-store';
-import { EffectClaimStatus, EntitySchemaVersion, EntityType } from '@/types/enums';
+import { EffectClaimStatus, EntityType } from '@/types/enums';
 import { BoothInputError, prepareNativeBoothSale } from '@/workflows/prepare-native-booth-sale';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
       const now = new Date();
       const chargedAt = now.toISOString();
       const sale = await upsertSale({
-        ...command, id: saleId, schemaVersion: EntitySchemaVersion.V1, version: 0, createdAt: now, updatedAt: now,
+        ...command, id: saleId, version: 0, createdAt: now, updatedAt: now,
         lifecycle: { chargedAt, doneAt: chargedAt },
       });
       await resolveEffectClaim({

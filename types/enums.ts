@@ -895,10 +895,6 @@ export enum DevSprintStatus {
 // INFRASTRUCTURE & LIFECYCLE ENUMS
 // ============================================================================
 
-export enum EntitySchemaVersion {
-  V1 = 1,
-}
-
 export enum LinkStatus {
   ACTIVE = 'active',
   ENDED = 'ended',

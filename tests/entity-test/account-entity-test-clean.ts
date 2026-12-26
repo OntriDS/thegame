@@ -44,7 +44,6 @@ describe('entity-test: clean minimal Account', () => {
 
     await upsertCharacter({
       id: characterId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-account-character',
       roles: [],

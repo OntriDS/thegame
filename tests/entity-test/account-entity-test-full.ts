@@ -54,7 +54,6 @@ describe('entity-test: full Account with optional Player', () => {
 
     await upsertCharacter({
       id: characterId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-account-character-full',
       roles: ['player'],
@@ -86,7 +85,6 @@ describe('entity-test: full Account with optional Player', () => {
     // never directly to Account.
     await upsertPlayer({
       id: playerId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-account-player-full',
       level: 1,

@@ -1,7 +1,6 @@
 {
   "character": {
     "id": "entity-test-character-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-character-full",
     "description": "Full Character entity test",

@@ -216,7 +216,6 @@ describe('entity-test: full Direct Sale', () => {
 
     await upsertSale({
       id: productSaleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-direct-product-sale-full',
       description: 'Full direct product Sale workflow test',
@@ -321,7 +320,6 @@ describe('entity-test: full Direct Sale', () => {
 
     await upsertSale({
       id: serviceSaleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-direct-service-sale-full',
       description: 'Full direct service Sale workflow test',

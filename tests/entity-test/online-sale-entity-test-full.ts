@@ -76,7 +76,6 @@ describe('entity-test: full Online Sale', () => {
 
     await upsertSale({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-online-sale-full',
       description: 'Full customer Online Sale workflow test',

@@ -33,7 +33,6 @@ describe('entity-test: minimal Online Sale', () => {
 
     await upsertSale({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-online-sale',
       type: SaleType.ONLINE,
@@ -55,7 +54,6 @@ describe('entity-test: minimal Online Sale', () => {
 
     expect(persisted).toMatchObject({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       type: SaleType.ONLINE,
       status: SaleStatus.PENDING,

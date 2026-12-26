@@ -30,14 +30,14 @@ describe('entity-test: full Contract', () => {
 
   it('persists clauses and creates the canonical Character→Contract owner link', async () => {
     const now = getUTCNow();
-    for (const [id, name] of [[principalCharacterId, 'Contract issuer'], [counterpartyCharacterId, 'Contract counterparty']] as const) await upsertCharacter({ id, schemaVersion: 1, version: 0, name, roles: [], qualifications: [], lastActiveAt: now, isActive: true, createdAt: now, updatedAt: now } as any, { skipWorkflowEffects: true, skipLinkEffects: true });
+    for (const [id, name] of [[principalCharacterId, 'Contract issuer'], [counterpartyCharacterId, 'Contract counterparty']] as const) await upsertCharacter({ id, version: 0, name, roles: [], qualifications: [], lastActiveAt: now, isActive: true, createdAt: now, updatedAt: now } as any, { skipWorkflowEffects: true, skipLinkEffects: true });
     for (const [id, name, characterId] of [[principalBusinessId, 'Principal business', principalCharacterId], [counterpartyBusinessId, 'Counterparty business', counterpartyCharacterId]] as const) {
-      await upsertBusiness({ id, schemaVersion: 1, version: 0, name, type: BusinessType.COMPANY, isActive: true, createdAt: now, updatedAt: now });
+      await upsertBusiness({ id, version: 0, name, type: BusinessType.COMPANY, isActive: true, createdAt: now, updatedAt: now });
       const businessLink = { id: `${id}-character-link`, linkType: LinkType.CHARACTER_BUSINESS, source: { type: EntityType.CHARACTER, id: characterId }, target: { type: EntityType.BUSINESS, id }, relationship: 'owns', createdAt: now } as any;
       await createLink(businessLink);
       links.push(businessLink.id);
     }
-    await upsertContract({ id: contractId, schemaVersion: 1, version: 0, name: 'testing-contract-full', description: 'Full contract summary', status: ContractStatus.ACTIVE, clauses: [{ id: 'contract-clause-full', type: ContractClauseType.SALES_SERVICE, itemCategory: 'products', description: 'Partner product selling service', companyShare: 0.25, partnerShare: 0.75 }], isExclusive: true, createdAt: now, updatedAt: now });
+    await upsertContract({ id: contractId, version: 0, name: 'testing-contract-full', description: 'Full contract summary', status: ContractStatus.ACTIVE, clauses: [{ id: 'contract-clause-full', type: ContractClauseType.SALES_SERVICE, itemCategory: 'products', description: 'Partner product selling service', companyShare: 0.25, partnerShare: 0.75 }], isExclusive: true, createdAt: now, updatedAt: now });
 
     for (const [id, characterId, relationship] of [['entity-test-contract-owner-link-full', principalCharacterId, 'owner'], ['entity-test-contract-counterparty-link-full', counterpartyCharacterId, 'counterparty'] as const]) {
       const link = { id, linkType: LinkType.CHARACTER_CONTRACT, source: { type: EntityType.CHARACTER, id: characterId }, target: { type: EntityType.CONTRACT, id: contractId }, relationship, createdAt: now } as any;

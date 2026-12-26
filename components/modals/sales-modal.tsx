@@ -1157,7 +1157,6 @@ export default function SalesModal({
       workflowRefs: sale?.workflowRefs,
       createdAt: sale?.createdAt || new Date(),
       updatedAt: new Date(),
-      schemaVersion: 1,
       version: sale?.version ?? 0,
       context: {
         ...sale?.context,

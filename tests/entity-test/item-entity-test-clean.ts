@@ -48,7 +48,6 @@ describe('entity-test: clean minimal Item', () => {
 
     expect(persisted).toEqual({
       id: itemId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-item',
       type: 'bundle',

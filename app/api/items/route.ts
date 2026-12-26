@@ -6,7 +6,6 @@ import { getAllItems, getItemById, getItemsByType, upsertItem, bulkUpsertItems, 
 import { getUTCNow } from '@/lib/utils/utc-utils';
 import { requireAdminAuth, requireAdminOrM2MAuth } from '@/lib/api-auth';
 import { ItemStatus } from '@/types/enums';
-import { EntitySchemaVersion } from '@/types/enums';
 import { isSoldStatus } from '@/lib/utils/status-utils';
 import { parseDateToUTC } from '@/lib/utils/date-parsers';;
 import { extractMoneyValue, toMoney } from '@/lib/utils/financial-utils';
@@ -236,7 +235,6 @@ export async function POST(req: NextRequest) {
 
       return {
         id: rawItem.id || uuid(),
-        schemaVersion: EntitySchemaVersion.V1,
         version: Number.isFinite(rawItem.version) ? rawItem.version : 0,
         name: String(rawItem.name || 'unnamed-item'),
         description: rawItem.description || undefined,

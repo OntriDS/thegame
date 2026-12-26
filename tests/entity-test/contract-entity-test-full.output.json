@@ -1,7 +1,6 @@
 {
   "contract": {
     "id": "entity-test-contract-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-contract-full",
     "description": "Full contract summary",

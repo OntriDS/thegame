@@ -46,8 +46,7 @@ describe('entity-test: recurrent spawn preserves canonical counterparty link', (
       createdAt: new Date(),
       updatedAt: new Date(),
       version: 0,
-      schemaVersion: 1,
-    } as any);
+      } as any);
 
     const spawned = await spawnNextRecurrentInstance(template, new Date(Date.now() + 86400000));
     expect(spawned.instance).toBeTruthy();

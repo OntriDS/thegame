@@ -54,7 +54,6 @@
     },
     "createdAt": "2026-08-22T14:27:36.077Z",
     "updatedAt": "2026-08-22T14:28:49.980Z",
-    "schemaVersion": 1,
     "version": 2,
     "doneAt": "2026-08-22T14:27:56.230Z",
     "collectedAt": "2026-08-22T14:28:49.980Z"
@@ -206,7 +205,6 @@
   "items": [
     {
       "id": "item-entity-test-task-full-collected-1787408912196",
-      "schemaVersion": 1,
       "version": 0,
       "name": "testing-full-collected-output",
       "description": "Created from task: testing-task-full-collected",
@@ -240,7 +238,6 @@
   "financials": [
     {
       "id": "finrec-entity-test-task-full-collected",
-      "schemaVersion": 1,
       "version": 0,
       "name": "testing-task-full-collected",
       "description": "Financial record from task: testing-task-full-collected",
@@ -306,7 +303,6 @@
   ],
   "playerBefore": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",
@@ -364,7 +360,6 @@
   },
   "playerAfterDone": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",
@@ -422,7 +417,6 @@
   },
   "playerAfterCollected": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",
@@ -480,7 +474,6 @@
   },
   "playerAfterDelete": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",

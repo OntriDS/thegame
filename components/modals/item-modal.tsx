@@ -14,7 +14,7 @@ import { ItemNameField } from '@/components/ui/item-name-field';
 import { Switch } from '@/components/ui/switch';
 import { FileReference, Item, Site, StockPoint, Sale, SaleLine } from '@/types/entities';
 import type { Money } from '@/types/entities';
-import { ItemType, ItemStatus, Collection, EntityType, EntitySchemaVersion, SaleType, SaleStatus, PaymentMethod, Currency } from '@/types/enums';
+import { ItemType, ItemStatus, Collection, EntityType, SaleType, SaleStatus, PaymentMethod, Currency } from '@/types/enums';
 import { getItemStatusLabel } from '@/lib/constants/status-display-labels';
 import { getSubTypesForItemType } from '@/lib/utils/item-utils';
 import { createItemTypeSubTypeOptions, getItemTypeFromCombined, getSubTypeFromCombined } from '@/lib/utils/searchable-select-utils';
@@ -492,7 +492,6 @@ export default function ItemModal({ item, defaultItemType, open, onOpenChange, o
       },
       createdAt: now,
       updatedAt: now,
-      schemaVersion: EntitySchemaVersion.V1,
       version: 0,
       lifecycle: {
         chargedAt: now,
@@ -1033,7 +1032,6 @@ export default function ItemModal({ item, defaultItemType, open, onOpenChange, o
 
       const newItem: Item = {
         id: finalId,
-        schemaVersion: EntitySchemaVersion.V1,
         name,
         description,
         type,

@@ -55,7 +55,6 @@ import {
   BusinessType,
   ContractStatus,
   ContractClauseType,
-  EntitySchemaVersion,
   CanonicalLinkType,
   LinkStatus,
   WorkflowStatus,
@@ -170,12 +169,11 @@ export interface ExchangeRate {
  */
 export interface EntityEnvelope {
   id: EntityId;
-  schemaVersion: EntitySchemaVersion.V1;
   name: string;
   description?: string;
   createdAt: UtcIsoString;
   updatedAt: UtcIsoString;
-  version: number; // Record version; ordinary field edits preserve it. Schema changes use schemaVersion.
+  version: number; // Record version; ordinary field edits preserve it.
 }
 
 

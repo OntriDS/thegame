@@ -26,9 +26,9 @@ describe('entity-test: full Business', () => {
 
   it('persists full fields and forms the Character→Business link', async () => {
     const now = getUTCNow();
-    await upsertCharacter({ id: characterId, schemaVersion: 1, version: 0, name: 'Business representative', roles: [], qualifications: [], lastActiveAt: now, isActive: true, createdAt: now, updatedAt: now } as any, { skipWorkflowEffects: true, skipLinkEffects: true });
-    await upsertSite({ id: siteId, schemaVersion: 1, version: 0, name: 'Business headquarters', type: SiteType.DIGITAL_SITE, subtype: DigitalSiteType.LOCAL, status: SiteStatus.ACTIVE, createdAt: now, updatedAt: now });
-    await upsertBusiness({ id: businessId, schemaVersion: 1, version: 0, name: 'testing-business-full', description: 'Full Business test', type: BusinessType.COMPANY, isActive: true, createdAt: now, updatedAt: now });
+    await upsertCharacter({ id: characterId, version: 0, name: 'Business representative', roles: [], qualifications: [], lastActiveAt: now, isActive: true, createdAt: now, updatedAt: now } as any, { skipWorkflowEffects: true, skipLinkEffects: true });
+    await upsertSite({ id: siteId, version: 0, name: 'Business headquarters', type: SiteType.DIGITAL_SITE, subtype: DigitalSiteType.LOCAL, status: SiteStatus.ACTIVE, createdAt: now, updatedAt: now });
+    await upsertBusiness({ id: businessId, version: 0, name: 'testing-business-full', description: 'Full Business test', type: BusinessType.COMPANY, isActive: true, createdAt: now, updatedAt: now });
 
     const link = { id: 'entity-test-business-character-link-full', linkType: LinkType.CHARACTER_BUSINESS, source: { type: EntityType.CHARACTER, id: characterId }, target: { type: EntityType.BUSINESS, id: businessId }, relationship: 'owns', createdAt: now } as any;
     await createLink(link);

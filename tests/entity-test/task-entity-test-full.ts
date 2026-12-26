@@ -118,7 +118,6 @@ describe('entity-test: full Task at created status', () => {
           isSold: false,
         },
       },
-      schemaVersion: 1,
       version: 0,
     });
     expect(task).not.toHaveProperty('ownerIds');

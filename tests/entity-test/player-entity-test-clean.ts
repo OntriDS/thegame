@@ -24,7 +24,6 @@ describe('entity-test: clean minimal Player', () => {
 
     await upsertPlayer({
       id: playerId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-player',
       level: 0,
@@ -55,7 +54,6 @@ describe('entity-test: clean minimal Player', () => {
 
     expect(persisted).toEqual({
       id: playerId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-player',
       level: 0,

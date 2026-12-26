@@ -31,7 +31,6 @@ describe('entity-test: minimal Network Sale', () => {
 
     await upsertSale({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-network-sale',
       type: SaleType.NETWORK,
@@ -53,7 +52,6 @@ describe('entity-test: minimal Network Sale', () => {
 
     expect(persisted).toMatchObject({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       type: SaleType.NETWORK,
       status: SaleStatus.PENDING,

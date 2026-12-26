@@ -1,7 +1,6 @@
 {
   "sale": {
     "id": "entity-test-sale-booth-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-booth-sale-full",
     "description": "Full Booth Sale workflow test",
@@ -95,7 +94,6 @@
       "status": "done",
       "updatedAt": "2026-08-21T17:33:29.281Z",
       "createdAt": "2026-08-21T17:33:29.281Z",
-      "schemaVersion": 1,
       "version": 0,
       "netCashflow": {
         "minorUnits": "9500",
@@ -125,7 +123,6 @@
       "status": "done",
       "updatedAt": "2026-08-21T17:33:36.858Z",
       "createdAt": "2026-08-21T17:33:36.858Z",
-      "schemaVersion": 1,
       "version": 0,
       "netCashflow": {
         "minorUnits": "1250",
@@ -271,7 +268,6 @@
         "restockToTarget": false,
         "soldAt": "2026-08-21T17:33:06.495Z"
       },
-      "schemaVersion": 1,
       "version": 1,
       "createdAt": "2026-08-21T17:33:06.495Z",
       "updatedAt": "2026-08-21T17:33:38.469Z",

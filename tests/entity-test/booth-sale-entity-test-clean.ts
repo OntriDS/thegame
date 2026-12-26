@@ -38,7 +38,6 @@ describe('entity-test: minimal Booth Sale', () => {
 
     await upsertSale({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-booth-sale',
       type: SaleType.BOOTH,
@@ -74,7 +73,6 @@ describe('entity-test: minimal Booth Sale', () => {
 
     expect(persisted).toMatchObject({
       id: saleId,
-      schemaVersion: 1,
       version: 0,
       type: SaleType.BOOTH,
       status: SaleStatus.PENDING,

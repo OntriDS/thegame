@@ -23,7 +23,6 @@ describe('entity-test: clean minimal Site', () => {
 
     await upsertSite({
       id: siteId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-site',
       type: SiteType.DIGITAL_SITE,
@@ -43,7 +42,6 @@ describe('entity-test: clean minimal Site', () => {
 
     expect(persisted).toEqual({
       id: siteId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-site',
       type: SiteType.DIGITAL_SITE,

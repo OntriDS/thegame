@@ -1,7 +1,6 @@
 {
   "sale": {
     "id": "entity-test-sale-network-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-network-sale-full",
     "description": "Full Network Sale workflow test",
@@ -89,7 +88,6 @@
     },
     "createdAt": "2026-08-22T16:43:16.065Z",
     "updatedAt": "2026-08-22T16:43:28.320Z",
-    "schemaVersion": 1,
     "version": 1
   },
   "financials": [
@@ -119,7 +117,6 @@
       },
       "createdAt": "2026-08-22T16:43:29.776Z",
       "updatedAt": "2026-08-22T16:43:29.776Z",
-      "schemaVersion": 1,
       "version": 0
     }
   ],
@@ -245,7 +242,6 @@
       },
       "createdAt": "2026-08-22T16:43:16.065Z",
       "updatedAt": "2026-08-22T16:43:40.147Z",
-      "schemaVersion": 1,
       "version": 2,
       "quantitySold": 1,
       "sourceRecordId": "entity-test-sale-network-full",

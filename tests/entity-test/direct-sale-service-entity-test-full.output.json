@@ -1,7 +1,6 @@
 {
   "sale": {
     "id": "entity-test-sale-direct-service-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-direct-service-sale-full",
     "description": "Full direct service Sale workflow test",
@@ -75,7 +74,6 @@
     "createdAt": "2026-08-22T16:45:10.287Z",
     "updatedAt": "2026-08-22T16:45:10.287Z",
     "context": {},
-    "schemaVersion": 1,
     "version": 0,
     "parentId": null
   },

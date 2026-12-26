@@ -47,7 +47,6 @@ describe('entity-test: full Player', () => {
 
     await upsertPlayer({
       id: playerId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-player-full',
       level: 7,
@@ -103,7 +102,6 @@ describe('entity-test: full Player', () => {
 
     expect(persisted).toMatchObject({
       id: playerId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-player-full',
       level: 7,

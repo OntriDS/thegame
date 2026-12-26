@@ -1,7 +1,6 @@
 {
   "sale": {
     "id": "entity-test-sale-online-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-online-sale-full",
     "description": "Full customer Online Sale workflow test",
@@ -95,7 +94,6 @@
       },
       "createdAt": "2026-11-29T18:12:54.238Z",
       "updatedAt": "2026-11-29T18:12:54.238Z",
-      "schemaVersion": 1,
       "version": 0
     }
   ],
@@ -206,7 +204,6 @@
       },
       "createdAt": "2026-11-29T18:12:39.531Z",
       "updatedAt": "2026-11-29T18:13:08.425Z",
-      "schemaVersion": 1,
       "version": 1,
       "sourceRecordId": "entity-test-sale-online-full",
       "description": "Sold in Bruce (Client) (29-11-2026)",

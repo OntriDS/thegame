@@ -4,7 +4,7 @@
 // Creates items from Tasks and Financial Records using emissary fields
 
 import type { Task, Item, FinancialRecordRuntime } from '@/types/entities';
-import { ItemStatus, ItemType, LinkType, EntityType, TaskStatus, EntitySchemaVersion } from '@/types/enums';
+import { ItemStatus, ItemType, LinkType, EntityType, TaskStatus } from '@/types/enums';
 import { upsertItem, removeItem, getItemsBySourceTaskId, getItemsBySourceRecordId, getItemById } from '@/data-store/datastore';
 // links are created by processLinkEntity()
 import { v4 as uuid } from 'uuid';
@@ -128,7 +128,6 @@ export async function createItemFromTask(task: Task): Promise<Item | null> {
     const ownerId = getTaskCounterpartyId(task);
     const newItem: Item = {
       id: `item-${task.id}-${Date.now()}`, // More predictable ID based on task ID
-      schemaVersion: EntitySchemaVersion.V1,
       version: 0,
       name: toKebabEntityName(outputItemName || `${outputItemType} from ${task.name}`),
       description: `Created from task: ${task.name}`,
@@ -277,7 +276,6 @@ export async function createItemFromRecord(record: FinancialRecordRuntime): Prom
     const now = getUTCNow();
     const newItem: Item = {
       id: `item-${record.id}-${Date.now()}`, // More predictable ID based on record ID
-      schemaVersion: EntitySchemaVersion.V1,
       version: 0,
       name: toKebabEntityName(outputItemName || `${outputItemType} from ${record.name}`),
       description: `Created from record: ${record.name}`,

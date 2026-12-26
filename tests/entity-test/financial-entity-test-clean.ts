@@ -43,7 +43,6 @@ describe('entity-test: clean minimal FinancialRecord', () => {
 
     expect(persisted).toEqual({
       id: financialId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-financial',
       year: now.getUTCFullYear(),

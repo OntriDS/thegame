@@ -19,7 +19,6 @@ describe('entity-test: clean minimal Character', () => {
 
     await upsertCharacter({
       id: characterId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-character',
       roles: [],
@@ -40,7 +39,6 @@ describe('entity-test: clean minimal Character', () => {
 
     expect(persisted).toEqual({
       id: characterId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-character',
       roles: [],

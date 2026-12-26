@@ -6,7 +6,7 @@ import type { Task, Item, FinancialRecord, FinancialRecordCommandInputV1, Financ
 import { getSaleFinancialConsistencyIssues, roundSaleTotals } from '@/lib/utils/financial-utils';
 import { normalizeTaskCounterpartyCommand } from '@/lib/utils/task-counterparty-command';
 import { ensureItemSaleLineIds, normalizeSale } from '@/lib/utils/sale-lines-normalize';
-import { CharacterRole, EntityType, EntitySchemaVersion, ItemType, TaskPriority, TaskStatus, FinancialStatus, TaskType, SaleStatus, SaleType, ItemStatus, LinkType } from '@/types/enums';
+import { CharacterRole, EntityType, ItemType, TaskPriority, TaskStatus, FinancialStatus, TaskType, SaleStatus, SaleType, ItemStatus, LinkType } from '@/types/enums';
 import type { TaskSnapshot, ItemSnapshot, SaleSnapshot, FinancialSnapshot } from '@/types/archive';
 import {
   upsertTask as repoUpsertTask,
@@ -223,7 +223,7 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   const taskCounterparty = normalizeTaskCounterpartyCommand((normalizedTask as any).__counterparty) || null;
   // The envelope is owned by the persistence boundary. Modal payloads may omit
   // version, but a persisted Task may not. New rows start at 0; ordinary edits
-  // preserve the stored version. Schema changes are tracked by schemaVersion.
+  // preserve the stored version. Schema versions are tracked centrally in the schema manifest.
   const persistedContext = (normalizedTask as any).context
     ? { ...(normalizedTask as any).context }
     : undefined;
@@ -238,7 +238,6 @@ export async function upsertTask(task: Task, options?: { skipWorkflowEffects?: b
   const persistedTask = {
     ...normalizedTask,
     ...(persistedContext && Object.keys(persistedContext).length > 0 ? { context: persistedContext } : {}),
-    schemaVersion: normalizedTask.schemaVersion ?? EntitySchemaVersion.V1,
     version: previous ? (previous.version ?? 0) : (normalizedTask.version ?? 0),
   } as Task;
   const lifecycle = taskLifecycleForPersistence(normalizedTask);
@@ -995,7 +994,6 @@ export async function upsertItem(item: Item, options?: { skipWorkflowEffects?: b
   const previous = await repoGetItemById(itemNorm.id);
   const persistedItem = {
     ...itemNorm,
-    schemaVersion: itemNorm.schemaVersion ?? EntitySchemaVersion.V1,
     version: previous ? (previous.version ?? 0) : (itemNorm.version ?? 0),
   } as Item;
 
@@ -1280,7 +1278,6 @@ export async function upsertFinancial(financial: FinancialRecordCommandInputV1, 
   // code must convert its input before calling upsertFinancial.
   const financialNorm = {
     ...entityData,
-    schemaVersion: entityData.schemaVersion ?? EntitySchemaVersion.V1,
     version: entityData.version ?? 0,
   } as FinancialRecord;
   const itemPlan = financialNorm.context?.productionPlan;
@@ -1631,7 +1628,9 @@ export async function upsertSale(sale: Sale, options?: { skipWorkflowEffects?: b
     __saleRelations: _transientSaleRelations,
     ...canonicalSale
   } = normalizedSale as any;
-  const saved = await repoUpsertSale(canonicalSale as Sale);
+  const saved = await repoUpsertSale({
+    ...canonicalSale,
+  } as Sale);
 
   // The sale workflow can create its financial record before the general link
   // pass runs. Establish SALE_SITE first so that downstream records resolve
@@ -1814,7 +1813,6 @@ export async function upsertCharacter(character: Character, options?: { skipWork
     ...(character.qualifications === undefined && legacyAchievements !== undefined
       ? { qualifications: legacyAchievements }
       : {}),
-    schemaVersion: character.schemaVersion ?? EntitySchemaVersion.V1,
     version: previous ? (previous.version ?? 0) : (character.version ?? 0),
   } as Character;
 
@@ -2044,7 +2042,10 @@ export async function removeBusiness(id: string): Promise<void> {
 // CONTRACTS
 export async function upsertContract(contract: Contract): Promise<Contract> {
   const previous = await repoGetContractById(contract.id);
-  const saved = await repoUpsertContract(contract);
+  const canonicalContract: Contract = {
+    ...contract,
+  };
+  const saved = await repoUpsertContract(canonicalContract);
   return saved;
 }
 

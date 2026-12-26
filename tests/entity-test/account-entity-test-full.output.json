@@ -74,7 +74,6 @@
   ],
   "player": {
     "id": "entity-test-account-player-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-account-player-full",
     "level": 1,

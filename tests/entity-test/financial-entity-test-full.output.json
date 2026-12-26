@@ -1,7 +1,6 @@
 {
   "financial": {
     "id": "entity-test-financial-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-financial-full",
     "description": "Full FinancialRecord entity test",
@@ -115,7 +114,6 @@
   "items": [
     {
       "id": "item-entity-test-financial-full-1787416942701",
-      "schemaVersion": 1,
       "version": 0,
       "name": "testing-financial-output",
       "description": "Created from record: testing-financial-full",

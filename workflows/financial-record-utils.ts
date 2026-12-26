@@ -3,7 +3,7 @@
 // Financial record creation and management utilities
 
 import type { Task, FinancialRecord, FinancialRecordRuntime, FinancialRecordRelationInput, Sale, ItemSaleLine, Character, Contract, ServiceLine } from '@/types/entities';
-import { LinkType, EntityType, LogEventType, UNIVERSAL_STRUCTURE, SaleType, SaleStatus, TaskStatus, ContractClauseType, ContractStatus, FinancialStatus, CharacterRole, EntitySchemaVersion } from '@/types/enums';
+import { LinkType, EntityType, LogEventType, UNIVERSAL_STRUCTURE, SaleType, SaleStatus, TaskStatus, ContractClauseType, ContractStatus, FinancialStatus, CharacterRole } from '@/types/enums';
 import {
   upsertFinancial,
   getAllFinancials,
@@ -182,7 +182,6 @@ export async function createFinancialRecordFromTask(task: Task): Promise<Financi
     const counterpartyId = getTaskCounterpartyId(task);
     const newFinrec = withFinancialRelations({
       id: `finrec-${task.id}`,
-      schemaVersion: EntitySchemaVersion.V1,
       version: 0,
       name: toKebabEntityName(task.name),
       description: `Financial record from task: ${task.name}`,

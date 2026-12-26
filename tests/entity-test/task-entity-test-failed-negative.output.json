@@ -23,7 +23,6 @@
     },
     "createdAt": "2026-08-21T19:06:15.099Z",
     "updatedAt": "2026-08-21T19:06:15.099Z",
-    "schemaVersion": 1,
     "version": 1,
     "doneAt": "2026-08-21T19:06:22.406Z"
   },
@@ -75,7 +74,6 @@
   "financials": [],
   "playerBefore": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",
@@ -133,7 +131,6 @@
   },
   "playerAfterFailed": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",
@@ -191,7 +188,6 @@
   },
   "playerAfterDelete": {
     "id": "c83b2249-60a1-4b09-9874-5612f95c5da2",
-    "schemaVersion": 1,
     "name": "Akiles",
     "description": "Player One",
     "createdAt": "2025-11-03T01:14:48.514Z",

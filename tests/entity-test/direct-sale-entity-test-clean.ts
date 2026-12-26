@@ -41,7 +41,6 @@ describe('entity-test: minimal Direct Sale', () => {
 
     await upsertSale({
       id: productSaleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-direct-product-sale',
       type: SaleType.DIRECT,
@@ -72,7 +71,6 @@ describe('entity-test: minimal Direct Sale', () => {
 
     expect(persisted).toMatchObject({
       id: productSaleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-direct-product-sale',
       type: SaleType.DIRECT,
@@ -96,7 +94,6 @@ describe('entity-test: minimal Direct Sale', () => {
 
     await upsertSale({
       id: serviceSaleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-direct-service-sale',
       type: SaleType.DIRECT,
@@ -131,7 +128,6 @@ describe('entity-test: minimal Direct Sale', () => {
 
     expect(persisted).toMatchObject({
       id: serviceSaleId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-direct-service-sale',
       type: SaleType.DIRECT,

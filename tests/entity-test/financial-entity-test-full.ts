@@ -30,7 +30,6 @@ describe('entity-test: full FinancialRecord', () => {
 
     await upsertFinancial({
       id: financialId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-financial-full',
       description: 'Full FinancialRecord entity test',
@@ -87,7 +86,6 @@ describe('entity-test: full FinancialRecord', () => {
 
     expect(persisted).toMatchObject({
       id: financialId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-financial-full',
       description: 'Full FinancialRecord entity test',

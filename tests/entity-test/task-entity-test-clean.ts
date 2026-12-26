@@ -62,7 +62,6 @@ describe('entity-test: clean minimal Task', () => {
       order: 1000,
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
-      schemaVersion: 1,
       version: 0,
     });
   });

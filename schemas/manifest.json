@@ -1,0 +1,20 @@
+{
+  "formatVersion": 1,
+  "currentSchemas": {
+    "account": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "link": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "task": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "item": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "sale": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "financial": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "character": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "site": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "player": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "agent": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "session": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "settlement": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "region": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "business": { "version": 1, "snapshot": "archive/v1/entities.ts" },
+    "contract": { "version": 1, "snapshot": "archive/v1/entities.ts" }
+  }
+}

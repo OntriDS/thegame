@@ -29,7 +29,6 @@ describe('entity-test: full Character', () => {
     // datastore boundary must remove them before persistence.
     await upsertCharacter({
       id: characterId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-character-full',
       description: 'Full Character entity test',
@@ -85,7 +84,6 @@ describe('entity-test: full Character', () => {
 
     expect(persisted).toMatchObject({
       id: characterId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-character-full',
       description: 'Full Character entity test',

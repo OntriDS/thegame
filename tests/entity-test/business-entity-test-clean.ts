@@ -22,7 +22,6 @@ describe('entity-test: clean minimal Business', () => {
     const now = getUTCNow();
     await upsertBusiness({
       id: businessId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-business-clean',
       type: BusinessType.COMPANY,
@@ -38,7 +37,6 @@ describe('entity-test: clean minimal Business', () => {
 
     expect(output).toEqual({
       id: businessId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-business-clean',
       type: BusinessType.COMPANY,

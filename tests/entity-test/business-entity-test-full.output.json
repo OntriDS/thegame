@@ -1,7 +1,6 @@
 {
   "business": {
     "id": "entity-test-business-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-business-full",
     "description": "Full Business test",

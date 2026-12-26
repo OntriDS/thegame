@@ -23,7 +23,6 @@ describe('entity-test: full Site', () => {
 
     await upsertSite({
       id: siteId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-site-full',
       description: 'Full Site entity test',
@@ -50,7 +49,6 @@ describe('entity-test: full Site', () => {
 
     expect(persisted).toEqual({
       id: siteId,
-      schemaVersion: 1,
       version: 0,
       name: 'testing-site-full',
       description: 'Full Site entity test',

@@ -1,6 +1,5 @@
 {
   "id": "entity-test-sale-network-clean",
-  "schemaVersion": 1,
   "version": 0,
   "name": "testing-network-sale",
   "type": "network",

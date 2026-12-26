@@ -1,7 +1,6 @@
 {
   "sale": {
     "id": "entity-test-sale-direct-product-full",
-    "schemaVersion": 1,
     "version": 0,
     "name": "testing-direct-product-sale-full",
     "description": "Full direct product Sale workflow test",
@@ -98,7 +97,6 @@
       },
       "createdAt": "2026-08-22T16:43:09.395Z",
       "updatedAt": "2026-08-22T16:43:09.395Z",
-      "schemaVersion": 1,
       "version": 0
     }
   ],
@@ -208,7 +206,6 @@
       },
       "createdAt": "2026-08-22T16:42:54.180Z",
       "updatedAt": "2026-08-22T16:43:09.093Z",
-      "schemaVersion": 1,
       "version": 0,
       "quantitySold": 1,
       "sourceRecordId": "entity-test-sale-direct-product-full",

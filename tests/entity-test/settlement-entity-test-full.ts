@@ -25,7 +25,7 @@ describe('entity-test: full Settlement', () => {
   it('persists map fields and forms the canonical Site→Settlement relationship', async () => {
     const now = new Date();
     await upsertSettlement({ id: settlementId, name: 'testing-settlement-full', regionId: 'testing-region-full', googleMapsAddress: 'Full testing address', coordinates: { lat: 9.93, lng: -84.08 }, isActive: true, shape: { type: 'circle', center: { lat: 9.93, lng: -84.08 }, radius: 250 }, isUnlocked: true, createdAt: now, updatedAt: now });
-    await upsertSite({ id: siteId, schemaVersion: 1, version: 0, name: 'Settlement test site', type: SiteType.PHYSICAL, subtype: PhysicalBusinessType.STORE, settlementId, googleMapsAddress: 'Full testing address', coordinates: { lat: 9.93, lng: -84.08 }, status: SiteStatus.ACTIVE, createdAt: now, updatedAt: now });
+    await upsertSite({ id: siteId, version: 0, name: 'Settlement test site', type: SiteType.PHYSICAL, subtype: PhysicalBusinessType.STORE, settlementId, googleMapsAddress: 'Full testing address', coordinates: { lat: 9.93, lng: -84.08 }, status: SiteStatus.ACTIVE, createdAt: now, updatedAt: now });
 
     const link = { id: linkId, linkType: LinkType.SITE_SETTLEMENT, source: { type: EntityType.SITE, id: siteId }, target: { type: EntityType.SETTLEMENT, id: settlementId }, relationship: 'located-in', createdAt: now } as any;
     await createLink(link);

@@ -52,7 +52,6 @@
     },
     "createdAt": "2026-08-22T16:42:47.437Z",
     "updatedAt": "2026-08-22T16:43:04.476Z",
-    "schemaVersion": 1,
     "version": 1,
     "doneAt": "2026-08-22T16:43:04.476Z",
     "parentId": "30ab996d-011c-4e1f-ba0f-f0dc60e5781b"
@@ -146,7 +145,6 @@
   "items": [
     {
       "id": "item-entity-test-task-full-done-1787417010920",
-      "schemaVersion": 1,
       "version": 0,
       "name": "testing-full-done-output",
       "description": "Created from task: testing-task-full-done",
@@ -180,7 +178,6 @@
   "financials": [
     {
       "id": "finrec-entity-test-task-full-done",
-      "schemaVersion": 1,
       "version": 0,
       "name": "testing-task-full-done",
       "description": "Financial record from task: testing-task-full-done",
