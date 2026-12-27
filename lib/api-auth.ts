@@ -110,6 +110,20 @@ export async function requireFounderAdminAuth(req: NextRequest): Promise<boolean
   }
 }
 
+/** Require a bearer token issued to one exact M2M application identity. */
+export async function requireM2MAppAuth(req: NextRequest, expectedAppId: string): Promise<boolean> {
+  try {
+    const authHeader = req.headers.get('Authorization');
+    if (!authHeader?.startsWith('Bearer ')) return false;
+
+    const token = authHeader.substring(7);
+    const m2m = await iamService.verifyM2MToken(token);
+    return m2m.valid && m2m.appId?.toLowerCase() === expectedAppId.trim().toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 export async function requireProvisioningM2MAuth(req: NextRequest): Promise<boolean> {
   try {
     const token = extractAuthToken(req);
