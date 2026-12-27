@@ -42,6 +42,7 @@ export enum ArtDesignStation {
   ANIMATION = 'animation',
   AUDIO = 'audio',
   GAMES = 'games',
+  WRITING = 'writing',
   ARTWORLD = 'artworld',
 }
 
