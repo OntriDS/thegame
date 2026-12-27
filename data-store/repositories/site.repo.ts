@@ -3,6 +3,7 @@ import { kvGet, kvMGet, kvSet, kvDel, kvSAdd, kvSRem, kvSMembers } from '../kv';
 import { buildDataKey, buildIndexKey } from '../keys';
 import { EntityType, SiteType } from '@/types/enums';
 import type { Site, Settlement } from '@/types/entities';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 const ENTITY = EntityType.SITE;
 const SETTLEMENT_ENTITY = EntityType.SETTLEMENT;
@@ -60,13 +61,14 @@ export async function getSettlementById(id: string): Promise<Settlement | null> 
 }
 
 export async function upsertSettlement(settlement: Settlement): Promise<Settlement> {
-  const key = buildDataKey(SETTLEMENT_ENTITY, settlement.id);
+  const canonicalSettlement = { ...settlement, name: toKebabEntityName(settlement.name) };
+  const key = buildDataKey(SETTLEMENT_ENTITY, canonicalSettlement.id);
   const indexKey = buildIndexKey(SETTLEMENT_ENTITY);
   
-  await kvSet(key, settlement);
-  await kvSAdd(indexKey, settlement.id);
+  await kvSet(key, canonicalSettlement);
+  await kvSAdd(indexKey, canonicalSettlement.id);
   
-  return settlement;
+  return canonicalSettlement;
 }
 
 export async function removeSettlement(id: string): Promise<void> {

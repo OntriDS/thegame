@@ -3,6 +3,7 @@ import { kvGet, kvMGet, kvSet, kvDel, kvSAdd, kvSRem, kvSMembers } from '../kv';
 import { buildDataKey, buildIndexKey } from '../keys';
 import { EntityType } from '@/types/enums';
 import type { Region } from '@/types/entities';
+import { toKebabEntityName } from '@/lib/utils/entity-name';
 
 const ENTITY = EntityType.REGION;
 
@@ -22,13 +23,14 @@ export async function getRegionById(id: string): Promise<Region | null> {
 }
 
 export async function upsertRegion(region: Region): Promise<Region> {
-  const key = buildDataKey(ENTITY, region.id);
+  const canonicalRegion = { ...region, name: toKebabEntityName(region.name) };
+  const key = buildDataKey(ENTITY, canonicalRegion.id);
   const indexKey = buildIndexKey(ENTITY);
 
-  await kvSet(key, region);
-  await kvSAdd(indexKey, region.id);
+  await kvSet(key, canonicalRegion);
+  await kvSAdd(indexKey, canonicalRegion.id);
 
-  return region;
+  return canonicalRegion;
 }
 
 export async function removeRegion(id: string): Promise<void> {
