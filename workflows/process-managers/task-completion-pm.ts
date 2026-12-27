@@ -4,10 +4,11 @@
 // - Step outcomes are recorded in the workflow execution
 
 import type { WorkflowExecutionV1, Task, StepOutcomeV1 } from '@/types/entities';
-import { WorkflowStatus, EffectClaimStatus, EntityType, TaskType } from '@/types/enums';
+import { WorkflowStatus, EffectClaimStatus, EntityType, LinkType, TaskType } from '@/types/enums';
 import { saveWorkflowExecution } from '@/data-store/workflow-store';
 import {
   getTaskById,
+  getItemById,
   getFinancialsBySourceTaskId,
   getItemsBySourceTaskId,
 } from '@/data-store/datastore';
@@ -329,6 +330,31 @@ export class TaskCompletionProcessManager {
       };
       return;
     }
+
+    // Older completed Tasks can already have a canonical TASK_ITEM Link even
+    // when their Item predates sourceTaskId. Treat that persisted relationship
+    // as creation evidence so a metadata-only Task edit cannot create a second
+    // Item for the same production output.
+    const existingTaskItemLinks = (await getLinksFor({ type: EntityType.TASK, id: task.id }))
+      .filter(link =>
+        link.linkType === LinkType.TASK_ITEM &&
+        link.source.type === EntityType.TASK &&
+        link.source.id === task.id &&
+        link.target.type === EntityType.ITEM
+      );
+    const existingLinkedItems = await Promise.all(
+      existingTaskItemLinks.map(link => getItemById(link.target.id))
+    );
+    if (existingLinkedItems.some(item => item !== null)) {
+      execution.stepOutcomes[stepName] = {
+        step: stepName,
+        state: 'completed',
+        effectClaimKey: effectKey,
+        completedAt: getUTCNow(),
+      };
+      return;
+    }
+
     await reopenCompletedClaimWithoutResult(effectKey);
     
     const claim = await acquireEffectClaim({

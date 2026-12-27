@@ -120,9 +120,9 @@ export async function createItemFromTask(task: Task): Promise<Item | null> {
       return null;
     }
 
-    // OPTIMIZED: No need to check for existing items - Effects Registry already did!
-    // The workflow only calls this when hasEffect('task:{id}:itemCreated') === false
-    console.log(`[createItemFromTask] Creating new item (Effect Registry confirmed no existing item)`);
+    // The caller checks persisted Task/Item evidence and owns the idempotency
+    // decision before invoking this new-item path.
+    console.log(`[createItemFromTask] Creating new item after caller evidence check`);
 
     const now = getUTCNow();
     const ownerId = getTaskCounterpartyId(task);

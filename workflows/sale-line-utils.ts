@@ -187,14 +187,6 @@ export async function processItemSaleLine(line: ItemSaleLine, sale: Sale): Promi
       console.log(`[processItemSaleLine] 🗑️ Deleted inventory item ${item.id} (${item.name}) - quantity reached 0`);
     }
 
-    const link = makeLink(
-      LinkType.SALE_ITEM,
-      { type: EntityType.SALE, id: sale.id },
-      { type: EntityType.ITEM, id: baseItemId },
-      'sold-item'
-    );
-    await createLink(link);
-
     // Mark effect as complete
     await resolveEffectClaim({ idempotencyKey: stockDecrementedKey, leaseToken: claim.leaseToken, status: EffectClaimStatus.COMPLETED });
 

@@ -453,10 +453,18 @@ export async function onSaleUpsert(sale: Sale, previousSale?: Sale): Promise<voi
   // Do not run the legacy synchronous inventory path as well: both paths can
   // decrement the same inventory row during payment callbacks.
   if (isCharged && hasItemLines && !(handledByCoordinator && sale.type === SaleType.ONLINE)) {
-    // Decrement live inventory from the original sale lines before the next
-    // step rewrites those lines to sold-clone IDs. The effect claim inside
-    // processItemSaleLine makes this safe on retries and resaves.
-    await processChargedSaleLines(sale);
+    // Legacy Sales may have no effect claims. A metadata-only save must not
+    // replay inventory/service effects for a Sale that was already charged.
+    // Run those effects for first charge (or when the persisted line payload
+    // actually changed); sold-item reconciliation below remains idempotent on
+    // every save.
+    const wasAlreadyCharged = previousSale &&
+      previousSale.status !== SaleStatus.CANCELLED &&
+      (previousSale.status === SaleStatus.CHARGED || previousSale.status === SaleStatus.COLLECTED);
+    const linesChanged = !previousSale || hasLinesChanged(sale, previousSale);
+    if (!wasAlreadyCharged || linesChanged) {
+      await processChargedSaleLines(sale);
+    }
     await ensureSoldItemEntities(sale, previousSale);
     // Lines may now point at sold-item rows in KV; use reloaded sale so SOLD logs attach to those ids, not the first-persist snapshot.
     const saleForItemLogs = await getSaleById(sale.id);
