@@ -310,17 +310,7 @@ export async function POST(req: NextRequest) {
     }
 
     const requestedStatus = isStructuralGroup ? TaskStatus.NONE : taskBody.status as TaskStatus | undefined;
-    const taskPointKeys = ['xp', 'rp', 'fp', 'hp'] as const;
-    const preservesExistingFailedReward =
-      existingTask?.status === TaskStatus.FAILED &&
-      requestedStatus === TaskStatus.FAILED &&
-      taskPointKeys.every((key) =>
-        Number(existingTask.context?.rewardIntent?.points?.[key] ?? 0) ===
-        Number(rewardPoints?.[key] ?? 0)
-      );
-    const rewardValidation = preservesExistingFailedReward
-      ? null
-      : validateTaskRewardStatus(requestedStatus, rewardPoints);
+    const rewardValidation = validateTaskRewardStatus(requestedStatus, rewardPoints);
     if (rewardValidation) return NextResponse.json(rewardValidation, { status: 400 });
     const isTerminalStatus = (status?: TaskStatus) =>
       status === TaskStatus.DONE ||
