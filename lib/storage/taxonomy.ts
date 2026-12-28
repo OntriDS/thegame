@@ -40,7 +40,7 @@ export enum DevStation {
 export enum ArtDesignStation {
   DIGITAL = 'digitals',
   DESIGN = 'design',
-  ANIMATION = 'animation',
+  VIDEO = 'video',
   AUDIO = 'audio',
   GAMES = 'games',
   WRITING = 'writing',

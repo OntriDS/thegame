@@ -33,7 +33,7 @@ export const STATION_DISPLAY_LABEL: Record<PersistedStation, string> = {
   paint: 'Artworld',
   digitals: 'Digitals',
   design: 'Design',
-  animation: 'Animation',
+  video: 'Video',
   audio: 'Audio',
   games: 'Games',
   writing: 'Writing',
