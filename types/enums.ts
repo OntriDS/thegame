@@ -9,7 +9,7 @@
 /** Universal Structure - canonical area/station source; values are kebab-case slugs for storage/API. */
 export const UNIVERSAL_STRUCTURE = {
   admin: ['strategy', 'finances', 'team', 'inventory', 'transport', 'rents', 'projects'],
-  research: ['library', 'education', 'classes'],
+  research: ['library', 'education', 'classes', 'analysis'],
   dev: ['systems', 'web3'],
   art: ['artworld', 'digitals', 'design', 'animation', 'audio', 'games', 'writing'],
   workshop: ['craft', 'prototypes'],

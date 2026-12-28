@@ -29,6 +29,7 @@ export enum ResearchStation {
   LIBRARY = 'library',
   CLASSES = 'classes',
   EDUCATION = 'education',
+  ANALYSIS = 'analysis',
 }
 
 export enum DevStation {
