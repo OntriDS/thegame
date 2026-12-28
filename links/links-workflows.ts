@@ -31,6 +31,12 @@ export function makeLink(linkType: LinkType, source: { type: EntityType; id: str
   };
 }
 
+async function ensureUniqueLink(link: Link): Promise<boolean> {
+  const ensured = await ensureLink(link);
+  await Promise.all(ensured.duplicateLinkIds.map((linkId) => removeLink(linkId)));
+  return ensured.created;
+}
+
 
 export async function processLinkEntity(entity: any, entityType: EntityType, previousEntity?: any): Promise<void> {
   switch (entityType) {
@@ -248,24 +254,43 @@ export async function processItemEffects(item: Item): Promise<void> {
     promises.push(removeLink(oldLink.id));
   }
 
-  // ITEM_SITE links (for stock locations)
-  // Remove all old ITEM_SITE links, then create new ones
-  const oldSiteLinks = existingLinks.filter(l => l.linkType === LinkType.ITEM_SITE);
-  for (const oldLink of oldSiteLinks) {
-    promises.push(removeLink(oldLink.id));
-  }
-
-  // Create fresh ITEM_SITE links for current stock
-  for (const s of item.stock || []) {
-    const normalizedSiteId = String(s.siteId || '').trim();
-    if (normalizedSiteId && validSiteIds.has(normalizedSiteId)) {
-      const l = makeLink(LinkType.ITEM_SITE, { type: EntityType.ITEM, id: item.id }, { type: EntityType.SITE, id: normalizedSiteId }, 'stored-at');
-      promises.push(createLink(l));
-    } else if (normalizedSiteId) {
+  // ITEM_SITE links (for stock locations): preserve one matching Link, remove
+  // stale/duplicate Links, and ensure only missing current relationships.
+  const desiredSiteIds = new Set<string>();
+  for (const stockPoint of item.stock || []) {
+    const siteId = String(stockPoint.siteId || '').trim();
+    if (!siteId) continue;
+    if (validSiteIds.has(siteId)) desiredSiteIds.add(siteId);
+    else {
       console.warn(
-        `[processItemEffects] Skipping ITEM_SITE link for invalid site "${normalizedSiteId}" on item ${item.id}.`
+        `[processItemEffects] Skipping ITEM_SITE link for invalid site "${siteId}" on item ${item.id}.`
       );
     }
+  }
+
+  const existingSiteLinks = existingLinks
+    .filter((link) => link.linkType === LinkType.ITEM_SITE)
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || a.id.localeCompare(b.id));
+  const retainedSiteIds = new Set<string>();
+  for (const link of existingSiteLinks) {
+    const siteId = link.target?.type === EntityType.SITE ? link.target.id : '';
+    const isCanonicalForItem = link.source?.type === EntityType.ITEM && link.source.id === item.id;
+    if (isCanonicalForItem && desiredSiteIds.has(siteId) && !retainedSiteIds.has(siteId)) {
+      retainedSiteIds.add(siteId);
+    } else {
+      promises.push(removeLink(link.id));
+    }
+  }
+
+  for (const siteId of desiredSiteIds) {
+    if (retainedSiteIds.has(siteId)) continue;
+    const link = makeLink(
+      LinkType.ITEM_SITE,
+      { type: EntityType.ITEM, id: item.id },
+      { type: EntityType.SITE, id: siteId },
+      'stored-at'
+    );
+    promises.push(ensureUniqueLink(link));
   }
 
   // ITEM_CHARACTER link
@@ -277,7 +302,7 @@ export async function processItemEffects(item: Item): Promise<void> {
       { type: EntityType.CHARACTER, id: itemCharacterId },
       'owned-by'
     );
-    promises.push(createLink(l).then(async (wasCreated) => {
+    promises.push(ensureUniqueLink(l).then(async (wasCreated) => {
       if (wasCreated) {
         const character = await getCharacterById(itemCharacterId);
         let sourceTaskName: string | undefined;
@@ -479,7 +504,7 @@ export async function processSaleEffects(sale: Sale): Promise<void> {
           { type: EntityType.ITEM, id: line.itemId },
           'sold-item'
         );
-        promises.push(createLink(l));
+        promises.push(ensureUniqueLink(l));
       }
     }
   }

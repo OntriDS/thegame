@@ -7,7 +7,7 @@ import { LinkType, EntityType, LogEventType, ItemStatus, SaleStatus } from '@/ty
 import { getItemById, upsertItem, deleteItem } from '@/data-store/datastore';
 import { upsertTask } from '@/data-store/datastore';
 import { makeLink } from '@/links/links-workflows';
-import { createLink } from '@/links/link-registry';
+import { createLink, ensureLink, getLinksFor, removeLink } from '@/links/link-registry';
 import { deleteEffectClaim, isEffectCompleted, acquireEffectClaim, resolveEffectClaim } from '@/lib/domain/effects/effect-claim-store';
 import { EffectClaimStatus } from '@/types/enums';
 import { EffectKeys, buildArchiveMonthsKey, buildMonthIndexKey } from '@/data-store/keys';
@@ -59,7 +59,7 @@ export async function processSaleLines(sale: Sale): Promise<void> {
  */
 export async function processItemSaleLine(line: ItemSaleLine, sale: Sale): Promise<void> {
   try {
-    const baseItemId = stripToInventoryBaseForLine(line.itemId, line.lineId || line.itemId);
+    const baseItemId = stripToInventoryBaseForLine(line.itemId, line.lineId || line.itemId, sale.id);
     console.log(`[processItemSaleLine] Processing item sale: ${baseItemId} (from ${line.itemId}), quantity: ${line.quantity}`);
 
     // Idempotency check
@@ -294,8 +294,16 @@ export async function processServiceLine(line: ServiceLine, sale: Sale): Promise
   }
 }
 
-export function stripToInventoryBaseForLine(itemId: string, lineId: string): string {
+export function stripToInventoryBaseForLine(itemId: string, lineId: string, saleId?: string): string {
   if (!itemId.includes('-sold-')) return itemId;
+
+  if (saleId) {
+    const saleBundleSuf = `-sold-bundle-${saleId}-${lineId}`;
+    if (itemId.endsWith(saleBundleSuf)) return itemId.slice(0, -saleBundleSuf.length);
+
+    const saleSuf = `-sold-${saleId}-${lineId}`;
+    if (itemId.endsWith(saleSuf)) return itemId.slice(0, -saleSuf.length);
+  }
   
   const suf = `-sold-${lineId}`;
   if (itemId.endsWith(suf)) return itemId.slice(0, -suf.length);
@@ -315,7 +323,68 @@ async function ensureSaleItemLink(saleId: string, soldItemId: string): Promise<v
     { type: EntityType.ITEM, id: soldItemId },
     'sold-item'
   );
-  await createLink(soldItemLink);
+  const ensured = await ensureLink(soldItemLink);
+  await Promise.all(ensured.duplicateLinkIds.map((linkId) => removeLink(linkId)));
+}
+
+async function syncSaleItemLinks(saleId: string, lines: Sale['lines']): Promise<void> {
+  const desiredItemIds = new Set(
+    (lines || [])
+      .filter((line): line is ItemSaleLine => line.kind === 'item' && Boolean(line.itemId))
+      .map((line) => line.itemId),
+  );
+  const existingLinks = await getLinksFor({ type: EntityType.SALE, id: saleId });
+  const saleItemLinks = existingLinks.filter((link) => link.linkType === LinkType.SALE_ITEM);
+  const retainedTargets = new Set<string>();
+
+  const byTarget = new Map<string, typeof saleItemLinks>();
+  for (const link of saleItemLinks) {
+    const targetId = link.target?.type === EntityType.ITEM ? link.target.id : '';
+    if (!desiredItemIds.has(targetId)) {
+      await removeLink(link.id);
+      continue;
+    }
+    const matches = byTarget.get(targetId) || [];
+    matches.push(link);
+    byTarget.set(targetId, matches);
+  }
+
+  for (const [targetId, matches] of byTarget) {
+    matches.sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || a.id.localeCompare(b.id));
+    const [keep, ...duplicates] = matches;
+    if (keep) retainedTargets.add(targetId);
+    for (const duplicate of duplicates) await removeLink(duplicate.id);
+  }
+
+  for (const itemId of desiredItemIds) {
+    if (!retainedTargets.has(itemId)) await ensureSaleItemLink(saleId, itemId);
+  }
+}
+
+async function syncSoldItemSaleFields(item: Item, line: ItemSaleLine): Promise<Item> {
+  const quantitySold = line.quantity || 0;
+  const actualSaleValue = toMoney(
+    extractMoneyValue(line.unitPrice) * quantitySold,
+    line.unitPrice?.currency || item.pricing?.targetPrice?.currency || 'USD',
+  );
+  const existingSaleValue = item.pricing?.actualSaleValue;
+  if (
+    item.quantitySold === quantitySold &&
+    existingSaleValue?.minorUnits === actualSaleValue.minorUnits &&
+    existingSaleValue?.currency === actualSaleValue.currency
+  ) {
+    return item;
+  }
+
+  return upsertItem({
+    ...item,
+    quantitySold,
+    pricing: {
+      ...item.pricing,
+      actualSaleValue,
+    },
+    updatedAt: getUTCNow(),
+  }, { skipWorkflowEffects: true });
 }
 
 /**
@@ -333,7 +402,10 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
       (l): l is ItemSaleLine => l.kind === 'item' && 'itemId' in l && !!l.itemId
     );
 
-    if (itemLines.length === 0) return;
+    if (itemLines.length === 0) {
+      await syncSaleItemLinks(sale.id, sale.lines || []);
+      return;
+    }
 
     console.log(`[ensureSoldItemEntities] Ensuring ${itemLines.length} item sold entities for sale: ${sale.id}`);
 
@@ -355,13 +427,14 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
         rowAtLineId.status === ItemStatus.SOLD &&
         rowAtLineId.sourceRecordId === sale.id
       ) {
+        await syncSoldItemSaleFields(rowAtLineId, working);
         await ensureSaleItemLink(sale.id, working.itemId);
         continue;
       }
 
       let inventoryBaseId = working.itemId;
       if (working.itemId.includes('-sold-')) {
-        const stripped = stripToInventoryBaseForLine(working.itemId, lineId);
+        const stripped = stripToInventoryBaseForLine(working.itemId, lineId, sale.id);
         if (stripped !== working.itemId) {
           inventoryBaseId = stripped;
           working = { ...working, itemId: stripped };
@@ -375,8 +448,8 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
         }
       }
 
-      const primaryCloneId = `${inventoryBaseId}-sold-${lineId}`;
-      const legacyCloneId = `${inventoryBaseId}-sold-bundle-${lineId}`;
+      const primaryCloneId = `${inventoryBaseId}-sold-${sale.id}-${lineId}`;
+      const legacyCloneId = `${inventoryBaseId}-sold-bundle-${sale.id}-${lineId}`;
       const effectKey = EffectKeys.sideEffect('sale', sale.id, `soldItemEntity:${lineId}`);
       const legacyBundleEffectKey = EffectKeys.sideEffect('sale', sale.id, `soldItemEntity:bundle:${lineId}`);
 
@@ -388,7 +461,7 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
             (l.lineId?.trim() || l.itemId) === lineId
         );
         if (prevLine?.itemId) {
-          const prevBase = stripToInventoryBaseForLine(prevLine.itemId, lineId);
+          const prevBase = stripToInventoryBaseForLine(prevLine.itemId, lineId, sale.id);
           if (prevBase !== inventoryBaseId) {
             await deleteEffectClaim(effectKey);
             await deleteEffectClaim(legacyBundleEffectKey);
@@ -456,7 +529,7 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
             ...item.pricing,
             actualSaleValue: toMoney(
               extractMoneyValue(working.unitPrice) * (working.quantity || 0),
-              item.pricing?.targetPrice?.currency || 'USD',
+              working.unitPrice?.currency || item.pricing?.targetPrice?.currency || 'USD',
             ),
           },
           sourceRecordId: sale.id,
@@ -494,13 +567,14 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
         continue;
       }
 
-      const soldCloneForLog = await getItemById(resolvedCloneId);
-      if (!soldCloneForLog) {
+      const soldClone = await getItemById(resolvedCloneId);
+      if (!soldClone) {
         console.warn(
           `[ensureSoldItemEntities] Sold clone not found while logging (line ${lineId}, sale ${sale.id}, clone ${resolvedCloneId})`
         );
         continue;
       }
+      const soldCloneForLog = await syncSoldItemSaleFields(soldClone, working);
 
       const parsedSoldTimestamp = soldCloneForLog.context?.soldAt
         ? new Date(soldCloneForLog.context.soldAt)
@@ -539,6 +613,8 @@ export async function ensureSoldItemEntities(sale: Sale, previousSale?: Sale): P
         { skipWorkflowEffects: true, skipLinkEffects: true },
       );
     }
+
+    await syncSaleItemLinks(sale.id, newLines);
 }
 
 
