@@ -79,6 +79,15 @@ export async function processItemSaleLine(line: ItemSaleLine, sale: Sale): Promi
       return;
     }
 
+    // A verified repair can add an already-sold Item back to its owning Sale.
+    // ensureSoldItemEntities has already preserved that row and its SALE_ITEM
+    // Link; processing it as live inventory would otherwise delete it at zero
+    // stock. Complete this line's effect without applying inventory effects.
+    if (item.status === ItemStatus.SOLD && item.sourceRecordId === sale.id) {
+      await resolveEffectClaim({ idempotencyKey: stockDecrementedKey, leaseToken: claim.leaseToken, status: EffectClaimStatus.COMPLETED });
+      return;
+    }
+
     // Check if we have enough stock at the sale site
     // Calculate total available quantity from stock array
     const currentStock = item.stock.reduce((sum, stockPoint) => sum + stockPoint.quantity, 0);
