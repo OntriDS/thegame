@@ -463,9 +463,16 @@ export async function onSaleUpsert(sale: Sale, previousSale?: Sale): Promise<voi
       (previousSale.status === SaleStatus.CHARGED || previousSale.status === SaleStatus.COLLECTED);
     const linesChanged = !previousSale || hasLinesChanged(sale, previousSale);
     if (!wasAlreadyCharged || linesChanged) {
+      // Create the sold-item rows and their SALE_ITEM Links before inventory
+      // processing can delete a depleted base Item. The inventory step still
+      // receives the original Sale snapshot so it decrements the base IDs.
+      await ensureSoldItemEntities(sale, previousSale);
       await processChargedSaleLines(sale);
+    } else {
+      // Metadata-only saves must not replay inventory, but they can still
+      // reconcile missing or stale sold-item rows and Links.
+      await ensureSoldItemEntities(sale, previousSale);
     }
-    await ensureSoldItemEntities(sale, previousSale);
     // Lines may now point at sold-item rows in KV; use reloaded sale so SOLD logs attach to those ids, not the first-persist snapshot.
     const saleForItemLogs = await getSaleById(sale.id);
     const saleAfterClones = saleForItemLogs ?? sale;
